@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b1118">
+  <title>IceLog</title>
+  <meta name="claude:search" content="IceLog is an offline-first ice fishing app shown with sample data for Upper Red Lake. It has a live on-ice session dashboard with tip-up timers, a GPS map with a depth map built from drilled holes, a moon and solunar screen, DNR lake info, ice thickness safety, season insights and a quick catch logger. Dark, glove-friendly phone layout with a bottom tab bar.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="vendor/leaflet.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <main id="view"></main>
+  <nav class="tabs"></nav>
+
+  <!-- order matters: core → data → domain → views → boot -->
+  <script src="vendor/suncalc.js"></script>
+  <script src="vendor/leaflet.js"></script>
+  <script src="js/core.js"></script>
+  <script src="data/lakes-seed.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/rules.js"></script>
+  <script src="js/astro.js"></script>
+  <script src="js/weather.js"></script>
+  <script src="js/lakes.js"></script>
+  <script src="js/demo.js"></script>
+  <script src="js/views/ontheice.js"></script>
+  <script src="js/views/ice.js"></script>
+  <script src="js/views/season.js"></script>
+  <script src="js/views/log.js"></script>
+  <script src="js/views/more.js"></script>
+  <script src="js/views/map.js"></script>
+  <script src="js/views/moon.js"></script>
+  <script src="js/views/lake.js"></script>
+  <script>IL.boot();</script>
+</body>
+</html>

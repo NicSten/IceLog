@@ -1,0 +1,66 @@
+# IceLog 🎣
+
+Offline-first ice fishing app for Android (installable PWA). Built for **Upper Red Lake, MN**, works on any Minnesota lake.
+
+- **On Ice** — session clock, tip-up flag timers, conditions + barometer trend, bite windows, catch list
+- **Map** — live GPS, track, waypoints, distance back to the truck, depth map built from your drilled holes, DNR contours, Red Lake Nation no-go alarm, offline satellite/topo maps
+- **Log** — glove-friendly catch logger with Upper Red's limit check (4 walleye, only 1 over 17")
+- **Moon** — phase, moonrise/set, solunar windows, 14-day outlook, and whether the moon actually matters in *your* catch log
+- **Season** — species mix, bite-time heatmap, barometer, best lures, lakes, PBs
+- **Ice / Lake info / Gear / Backup** under More
+
+Everything is stored on the phone (IndexedDB). No account, no server. Full design notes in [`SPEC.md`](SPEC.md).
+
+## Install on your phone
+
+1. Repo → **Settings → Pages** → Source: *Deploy from a branch* → Branch `main`, folder `/ (root)` → Save.
+2. Wait ~1 min, open `https://<your-username>.github.io/<repo-name>/` in Chrome on the phone.
+3. ⋮ menu → **Install app** (or *Add to Home screen*). Allow location when asked.
+4. First launch: **Load demo data** to look around, or **Start fresh**.
+
+Before each trip, on Wi-Fi: Map → zoom to your area → **⤓** to save the map offline.
+
+## Load real DNR data (run on your PC)
+
+```bash
+python tools/fetch_dnr.py                                   # all-lake index + Upper Red survey + Red Lake Nation boundary
+python tools/fetch_dnr.py --lakes 04003501 39000200 --contours   # + DNR depth contours (pip install geopandas pyogrio)
+python tools/fetch_dnr.py --all-surveys                     # survey detail for every surveyed lake (slow, throttled)
+git add data && git commit -m "DNR refresh" && git push
+```
+
+Open the app once with signal afterward so it caches the new files. DNR endpoints are public but undocumented; if one changes, the script says which URL failed.
+> DNR lake data is fine for personal use; commercial reuse requires the DNR license agreement.
+
+## Run locally
+
+```bash
+python -m http.server 8000      # open http://localhost:8000
+python build.py                 # → dist/demo.html, single-file demo with sample data (not committed)
+```
+
+## Update the app
+
+Edit files → bump `VERSION` in `sw.js` → commit + push. The phone picks it up the next time it opens with signal (close and reopen once).
+
+## Layout
+
+```
+index.html  manifest.webmanifest  sw.js  icon.svg
+css/app.css
+js/core.js        router, events, chart kit
+js/db.js          IndexedDB stores + backup/CSV
+js/rules.js       ice ladder, species, limit checks
+js/astro.js       sun/moon/solunar (SunCalc)
+js/weather.js     Open-Meteo + pressure trend
+js/lakes.js       DNR data loader, geofence math, live GPS
+js/demo.js        defaults + demo data
+js/views/         ontheice, map, log, moon, season, ice, lake, more
+data/             DNR output from tools/fetch_dnr.py (+ built-in seed)
+vendor/           Leaflet 1.9.4, SunCalc 1.9.0 (BSD-2)
+tools/fetch_dnr.py
+```
+
+## Roadmap
+
+BLE tip-up flag sensor (ESP32-C3 + hall switch, Web Bluetooth) · shanty node (BME280 + CO) · vehicle-move and heater timers · catch photos. See `SPEC.md`.

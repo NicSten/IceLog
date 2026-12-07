@@ -1,0 +1,62 @@
+/* IceLog lake data: DNR info loaded from static files produced by tools/fetch_dnr.py.
+   data/lakes-index.json         → [{dow,name,county,lat,lon,acres,maxDepthFt,hasSurvey,hasContours}]  (all MN lakes)
+   data/lakes/<DOW>.json         → full record (survey CPUE + lengths, regs notes, links)
+   data/lakes/<DOW>.contours.json→ GeoJSON depth contours (DNR bathymetry, ~1,900 lakes)
+   data/boundaries/red-lake-nation.json → GeoJSON polygon (Census TIGER) for the no-go geofence
+   Everything is fetched once, then cached by the service worker + IndexedDB → works offline. */
+(function (IL) {
+  const cacheJSON = async (url) => { try { const r = await fetch(url); if (!r.ok) throw 0; return await r.json(); } catch (e) { return null; } };
+
+  IL.lakes = {
+    index: null,
+    async loadIndex() {
+      if (IL.lakes.index) return IL.lakes.index;
+      const idx = !window.IL_BUNDLED && (await cacheJSON('data/lakes-index.json'));
+      IL.lakes.index = idx || (IL.LAKE_SEED || []).map(({ dow, name, county, lat, lon, acres, maxDepthFt }) => ({ dow, name, county, lat, lon, acres, maxDepthFt }));
+      IL.lakes.indexSource = idx ? 'DNR index' : 'built-in seed';
+      return IL.lakes.index;
+    },
+    search(q) {
+      q = q.trim().toLowerCase(); if (!q) return [];
+      return (IL.lakes.index || []).filter((l) => l.name.toLowerCase().includes(q) || l.dow.startsWith(q) || (l.county || '').toLowerCase().includes(q)).slice(0, 30);
+    },
+    async info(dow) {
+      let rec = await IL.db.get('lakeInfo', dow);
+      if (!rec || rec.source === 'seed') {
+        const fetched = !window.IL_BUNDLED && (await cacheJSON(`data/lakes/${dow}.json`));
+        if (fetched) { rec = { ...fetched, dow }; await IL.db.put('lakeInfo', rec); }
+      }
+      return rec || (IL.LAKE_SEED || []).find((l) => l.dow === dow) || null;
+    },
+    async contours(dow) { return window.IL_BUNDLED ? null : cacheJSON(`data/lakes/${dow}.contours.json`); },
+    async noGoZones() { return window.IL_BUNDLED ? null : cacheJSON('data/boundaries/red-lake-nation.json'); },
+  };
+
+  // point-in-polygon (GeoJSON [lon,lat] rings) for the geofence
+  IL.geo = {
+    inRing(pt, ring) { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, yi] = ring[i], [xj, yj] = ring[j]; if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < ((xj - xi) * (pt[1] - yi)) / (yj - yi) + xi) c = !c; } return c; },
+    inFeature(lat, lon, f) {
+      const g = f.geometry, polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+      return polys.some((p) => IL.geo.inRing([lon, lat], p[0]) && !p.slice(1).some((h) => IL.geo.inRing([lon, lat], h)));
+    },
+    dist(a, b) { const R = 6371e3, r = Math.PI / 180, dLat = (b[0] - a[0]) * r, dLon = (b[1] - a[1]) * r; const x = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLon / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); },
+    bearing(a, b) { const r = Math.PI / 180, y = Math.sin((b[1] - a[1]) * r) * Math.cos(b[0] * r), x = Math.cos(a[0] * r) * Math.sin(b[0] * r) - Math.sin(a[0] * r) * Math.cos(b[0] * r) * Math.cos((b[1] - a[1]) * r); return (Math.atan2(y, x) / r + 360) % 360; },
+    fmtDist(m) { const mi = m / 1609.34; return mi < 0.2 ? Math.round(m * 3.281) + ' ft' : mi.toFixed(2) + ' mi'; },
+  };
+
+  // Live GPS: one shared watcher; views subscribe via IL.on('gps', fn)
+  IL.gps = {
+    last: null, watchId: null, track: null,
+    start() {
+      if (IL.gps.watchId != null || !navigator.geolocation) return false;
+      IL.gps.watchId = navigator.geolocation.watchPosition((p) => {
+        const fix = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, heading: p.coords.heading, speed: p.coords.speed, at: p.timestamp };
+        IL.gps.last = fix; IL.emit('gps', fix);
+        if (IL.gps.track) { const prev = IL.gps.track.points.at(-1); if (!prev || IL.geo.dist(prev, [fix.lat, fix.lon]) > 8) { IL.gps.track.points.push([fix.lat, fix.lon, fix.at]); IL.db.put('tracks', IL.gps.track); } }
+      }, (e) => IL.emit('gps:error', e), { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+      return true;
+    },
+    stop() { if (IL.gps.watchId != null) navigator.geolocation.clearWatch(IL.gps.watchId); IL.gps.watchId = null; },
+    async record(sessionId) { IL.gps.track = (await IL.db.get('tracks', 'trk-' + sessionId)) || { id: 'trk-' + sessionId, sessionId, points: [] }; IL.gps.start(); },
+  };
+})(window.IL);
