@@ -30,9 +30,19 @@
     { id: 'sunfish', name: 'Sunfish', short: 'SUN', color: '#ff9f5a' },
     { id: 'pike', name: 'N. Pike', short: 'PIK', color: '#6fd6c8' },
     { id: 'eelpout', name: 'Eelpout', short: 'EEL', color: '#c48b6a' },
+    { id: 'muskie', name: 'Muskie', short: 'MUS', color: '#8fe36f' },
+    { id: 'sauger', name: 'Sauger', short: 'SAU', color: '#e6b85c' },
+    { id: 'tullibee', name: 'Tullibee', short: 'TUL', color: '#a8c6e0' },
+    { id: 'bass', name: 'Bass', short: 'BAS', color: '#7fbf6a' },
     { id: 'trout', name: 'Trout', short: 'TRO', color: '#ff7aa8' },
     { id: 'other', name: 'Other', short: '?', color: '#9fb3c6' },
   ];
+  // DNR species codes → app species (survey data uses codes)
+  IL.DNR_CODES = { WAE: 'walleye', SAR: 'sauger', YEP: 'perch', BLC: 'crappie', WHC: 'crappie', BLG: 'sunfish', PMK: 'sunfish', HSF: 'sunfish', GSF: 'sunfish',
+    NOP: 'pike', MUE: 'muskie', TME: 'muskie', BUB: 'eelpout', TLC: 'tullibee', CIS: 'tullibee', LKW: 'tullibee', SMB: 'bass', LMB: 'bass', LKT: 'trout', RBT: 'trout', BKT: 'trout', BNT: 'trout', SPT: 'trout' };
+  IL.DNR_NAMES = { WAE: 'Walleye', SAR: 'Sauger', YEP: 'Yellow perch', BLC: 'Black crappie', WHC: 'White crappie', BLG: 'Bluegill', PMK: 'Pumpkinseed', HSF: 'Hybrid sunfish',
+    NOP: 'Northern pike', MUE: 'Muskie', TME: 'Tiger muskie', BUB: 'Eelpout', TLC: 'Tullibee', CIS: 'Cisco', LKW: 'Whitefish', SMB: 'Smallmouth', LMB: 'Largemouth', LKT: 'Lake trout', LKS: 'Lake sturgeon',
+    RKB: 'Rock bass', WTS: 'White sucker', BLB: 'Black bullhead', YEB: 'Yellow bullhead', BRB: 'Brown bullhead', CAP: 'Carp', FRD: 'Sheepshead', BOF: 'Bowfin', SHR: 'Redhorse' };
   IL.sp = (id) => IL.SPECIES.find((s) => s.id === id) || IL.SPECIES.at(-1);
   IL.spIcon = (id) => { const s = IL.sp(id); return `<div class="sp" style="background:${s.color}22;color:${s.color}">${s.short}</div>`; };
 

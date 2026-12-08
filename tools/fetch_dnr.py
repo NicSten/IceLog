@@ -1,195 +1,302 @@
 #!/usr/bin/env python3
 """
-IceLog data pipeline — run on your PC (needs internet), commit the output, push to GitHub Pages.
-The phone then has everything offline. Re-run a few times a season (surveys/regs update).
+IceLog data pipeline. Normally runs in the cloud via GitHub Actions (.github/workflows/dnr-data.yml) —
+open the repo on your phone → Actions → "DNR data" → Run workflow. It commits the results to data/.
+You can also run it on a PC:
 
-  python tools/fetch_dnr.py                       # lake index + Upper Red detail + Red Lake Nation boundary
+  python tools/fetch_dnr.py                         # lake index + species for default lakes + records + boundary
+  python tools/fetch_dnr.py --all-surveys           # species/survey for EVERY surveyed lake (~1–1.5 h, throttled)
+  python tools/fetch_dnr.py --contours              # + DNR depth contours for --lakes (pip install geopandas pyogrio)
   python tools/fetch_dnr.py --lakes 04003501 48000200 --contours
-  python tools/fetch_dnr.py --all-surveys         # survey detail for EVERY surveyed lake (slow, ~4,500 requests, throttled)
 
-Outputs (all under data/):
-  lakes-index.json                 every DNR fisheries-surveyed lake: dow, name, county, acres, centroid
-  lakes/<DOW>.json                 LakeFinder survey detail: CPUE + avg size per species, survey date, raw payload
-  lakes/<DOW>.contours.json        DNR bathymetric contours (GeoJSON, ~1,900 lakes have them)   [--contours, needs geopandas]
-  boundaries/red-lake-nation.json  Red Lake Reservation polygon from Census TIGERweb → app geofence
+Outputs (data/):
+  lakes-index.json                 every DNR fisheries-surveyed lake: dow, name, county, acres, centroid, maxDepthFt, hasContours
+  lakes-species.json               {dow: {d: survey date, s: [[code, cpue, avgWtLb], ...]}}  → map explorer species filter
+  lakes/<DOW>.json                 full LakeFinder survey detail for --lakes
+  lakes/<DOW>.contours.json        DNR bathymetric contours (GeoJSON)
+  records.json                     MN state record fish (certified, historical, catch-and-release)
+  boundaries/red-lake-nation.json  Red Lake Reservation polygon (Census TIGERweb) → geofence
+  fetch-log.txt                    what worked / what failed (read this if something is missing)
 
-Stdlib only, except --contours (pip install geopandas pyogrio).
-NOTE: DNR endpoints are undocumented/public web services and can change. Each step fails soft and tells you which URL broke.
-DNR data license: personal use is fine; commercial reuse requires the DNR license agreement.
+DNR endpoints are public but undocumented; every step fails soft and logs the URL that broke.
+DNR lake maps/data: personal use OK; commercial reuse needs the DNR license agreement.
 """
-import argparse, json, math, pathlib, sys, time, urllib.parse, urllib.request, zipfile, io
+import argparse, html.parser, json, pathlib, re, sys, time, urllib.parse, urllib.request, zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
-UA = {"User-Agent": "IceLog/0.2 (personal ice fishing app)"}
+CACHE = ROOT / "tools" / ".cache"
+UA = {"User-Agent": "IceLog/0.4 (personal ice fishing app; github.com/NicSten/IceLog)"}
+LOG = []
 
 AGS = "https://enterprise.gisdata.mn.gov/aghost/rest/services/us_mn_state_dnr"
 SURVEYED_LAKES = f"{AGS}/env_lakes_surveyed_by_mndnr/MapServer"
 LAKEFINDER = "https://maps2.dnr.state.mn.us/cgi-bin/lakefinder/detail.cgi?type=lake_survey&id={dow}"
-BATHY_ZIPS = [  # Minnesota Geospatial Commons "Lake Bathymetric Outlines, Contours, and DEM"
-    "https://resources.gisdata.mn.gov/pub/gdrs/data/pub/us_mn_state_dnr/water_lake_bathymetry/gpkg_water_lake_bathymetry.zip",
-    "https://resources.gisdata.mn.gov/pub/gdrs/data/pub/us_mn_state_dnr/water_lake_bathymetry/shp_water_lake_bathymetry.zip",
-]
+BATHY_BASE = "https://resources.gisdata.mn.gov/pub/gdrs/data/pub/us_mn_state_dnr/water_lake_bathymetry/"
+BATHY_ZIPS = [BATHY_BASE + f for f in ("gpkg_water_lake_bathymetry.zip", "fgdb_water_lake_bathymetry.zip", "shp_water_lake_bathymetry.zip")]
 TIGER = "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer"
+RECORD_PAGES = {
+    "certified": "https://www.dnr.state.mn.us/fishing/certified-weight.html",
+    "historical": "https://www.dnr.state.mn.us/fishing/non-certified-weight.html",
+    "catch-release": "https://www.dnr.state.mn.us/fishing/catch-and-release.html",
+}
+# Upper Red, Mille Lacs, Lake of the Woods, Leech, Winnibigoshish, Vermilion, Cass, White Bear
+DEFAULT_LAKES = ["04003501", "48000200", "39000200", "11020300", "11014700", "69037800", "04003000", "82016700"]
 
 SPECIES = {"WAE": "Walleye", "YEP": "Yellow perch", "NOP": "Northern pike", "BLC": "Black crappie", "BLG": "Bluegill", "TLC": "Tullibee (cisco)",
            "WTS": "White sucker", "SMB": "Smallmouth bass", "LMB": "Largemouth bass", "BUB": "Burbot (eelpout)", "MUE": "Muskellunge", "LKT": "Lake trout",
            "RKB": "Rock bass", "PMK": "Pumpkinseed", "HSF": "Hybrid sunfish", "BLB": "Black bullhead", "YEB": "Yellow bullhead", "BRB": "Brown bullhead",
-           "WHC": "White crappie", "SAR": "Sauger", "LKS": "Lake sturgeon", "CIS": "Cisco"}
+           "WHC": "White crappie", "SAR": "Sauger", "LKS": "Lake sturgeon", "CIS": "Cisco", "LKW": "Lake whitefish", "TME": "Tiger muskie"}
 
 
-def get(url, params=None, raw=False, tries=3):
+def log(msg):
+    print(msg); LOG.append(msg)
+
+
+def get(url, params=None, raw=False, tries=3, timeout=90):
     if params: url += ("&" if "?" in url else "?") + urllib.parse.urlencode(params)
     for i in range(tries):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout) as r:
                 b = r.read()
                 return b if raw else json.loads(b.decode("utf-8", "replace"))
         except Exception as e:
             if i == tries - 1: raise RuntimeError(f"{url} → {e}")
-            time.sleep(2 * (i + 1))
+            time.sleep(3 * (i + 1))
 
 
 def write(path, obj):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(obj, separators=(",", ":")))
-    print(f"  wrote {path.relative_to(ROOT)} ({path.stat().st_size/1024:.0f} KB)")
+    log(f"  wrote {path.relative_to(ROOT)} ({path.stat().st_size/1024:.0f} KB)")
 
 
 def pick(d, *keys):
     for k in keys:
         for kk in (k, k.upper(), k.lower()):
-            if kk in d and d[kk] not in (None, ""): return d[kk]
+            if kk in d and d[kk] not in (None, "", " "): return d[kk]
     return None
 
 
-def centroid(geom):
-    rings = geom.get("rings") or []
-    pts = [p for r in rings[:1] for p in r]
-    if not pts: return None, None
-    return round(sum(p[1] for p in pts) / len(pts), 5), round(sum(p[0] for p in pts) / len(pts), 5)
+def num(x):
+    try: return float(str(x).replace(",", ""))
+    except Exception: return None
 
 
 # ---------------------------------------------------------------- 1. lake index
 def lake_index():
-    print("1) Lake index (DNR fisheries-surveyed lakes)…")
-    meta = get(SURVEYED_LAKES, {"f": "json"})
-    layer = next((l["id"] for l in meta.get("layers", [])), 0)
-    url = f"{SURVEYED_LAKES}/{layer}/query"
-    out, offset = {}, 0
-    while True:
-        page = get(url, {"where": "1=1", "outFields": "*", "returnGeometry": "true", "outSR": 4326, "maxAllowableOffset": 0.002,
-                         "resultOffset": offset, "resultRecordCount": 1000, "f": "json"})
-        feats = page.get("features", [])
-        for f in feats:
-            a = f["attributes"]
-            dow = str(pick(a, "dowlknum", "fw_id", "dow_num", "dow") or "").zfill(8)
-            if not dow.strip("0"): continue
-            lat, lon = centroid(f.get("geometry") or {})
-            rec = {"dow": dow, "name": pick(a, "pw_basin_name", "lake_name", "sort_name", "name") or "Unnamed",
-                   "county": pick(a, "cty_name", "county"), "acres": pick(a, "acres", "area_acres"), "lat": lat, "lon": lon,
-                   "lastSurvey": pick(a, "max_date", "srv_date"), "hasSurvey": True}
-            out[dow] = {**out.get(dow, {}), **{k: v for k, v in rec.items() if v is not None}}
-        print(f"   {len(out)} lakes…", end="\r")
-        if not page.get("exceededTransferLimit") and len(feats) < 1000: break
-        offset += len(feats)
-    idx = sorted(out.values(), key=lambda r: r["name"])
-    write(DATA / "lakes-index.json", idx)
-    return idx
+    log("1) Lake index (DNR fisheries-surveyed lakes)…")
+    try:
+        meta = get(SURVEYED_LAKES, {"f": "json"})
+        layer = next((l["id"] for l in meta.get("layers", [])), 0)
+        url = f"{SURVEYED_LAKES}/{layer}/query"
+        out, offset = {}, 0
+        while True:
+            page = get(url, {"where": "1=1", "outFields": "*", "returnGeometry": "true", "outSR": 4326, "maxAllowableOffset": 0.002,
+                             "resultOffset": offset, "resultRecordCount": 1000, "f": "json"})
+            if "error" in page: raise RuntimeError(page["error"])
+            feats = page.get("features", [])
+            if offset == 0 and feats: log(f"   fields: {', '.join(list(feats[0]['attributes'])[:25])}")
+            for f in feats:
+                a = f["attributes"]
+                dow = str(pick(a, "dowlknum", "fw_id", "dow_num", "dow") or "").split(".")[0].zfill(8)
+                if not dow.strip("0"): continue
+                g = f.get("geometry") or {}
+                pts = [p for r in (g.get("rings") or [])[:1] for p in r] or ([[g["x"], g["y"]]] if "x" in g else [])
+                rec = {"dow": dow, "name": pick(a, "pw_basin_name", "lake_name", "sort_name", "name") or "Unnamed",
+                       "county": pick(a, "cty_name", "county", "county_name"), "acres": num(pick(a, "acres", "area_acres", "lake_acres")),
+                       "lat": round(sum(p[1] for p in pts) / len(pts), 5) if pts else None,
+                       "lon": round(sum(p[0] for p in pts) / len(pts), 5) if pts else None}
+                out[dow] = {**out.get(dow, {}), **{k: v for k, v in rec.items() if v is not None}}
+            if not page.get("exceededTransferLimit") and len(feats) < 1000: break
+            offset += len(feats)
+        idx = sorted(out.values(), key=lambda r: r["name"])
+        log(f"   {len(idx)} lakes")
+        return idx
+    except Exception as e:
+        log(f"   ! lake index failed: {e}")
+        old = DATA / "lakes-index.json"
+        return json.loads(old.read_text()) if old.exists() else []
 
 
 # ---------------------------------------------------------------- 2. LakeFinder survey detail
-def lake_detail(dow, index_by_dow):
+def lake_detail(dow, base, full=True):
     try:
-        j = get(LAKEFINDER.format(dow=dow))
+        j = get(LAKEFINDER.format(dow=dow), timeout=45)
     except Exception as e:
-        print(f"   ! {dow}: {e}"); return None
-    res = j.get("result", j)
+        return None, str(e)
+    res = j.get("result", j) if isinstance(j, dict) else {}
     surveys = sorted(res.get("surveys", []) or [], key=lambda s: s.get("surveyDate", ""), reverse=True)
     s0 = surveys[0] if surveys else {}
-    species = []
+    best = {}
     for c in s0.get("fishCatchSummaries", []) or []:
         code = c.get("species")
         if not code: continue
-        species.append({"code": code, "name": SPECIES.get(code, code), "gear": c.get("gear"), "cpue": c.get("CPUE"),
-                        "avgWtLb": c.get("averageWeight"), "normal": c.get("quartileCount"), "total": c.get("totalCatch")})
-    # keep the most useful gear per species (gill net for walleye/perch/pike, trap net for panfish)
-    best = {}
-    for sp in species:
-        if sp["code"] not in best or (sp.get("gear") or "").lower().startswith("standard gill"): best[sp["code"]] = sp
-    base = index_by_dow.get(dow, {})
+        gear = (c.get("gear") or "").lower()
+        row = {"code": code, "name": SPECIES.get(code, code), "gear": c.get("gear"), "cpue": c.get("CPUE"),
+               "avgWtLb": c.get("averageWeight"), "normal": c.get("quartileCount"), "total": c.get("totalCatch")}
+        prefer = ("gill" in gear) if code in ("WAE", "YEP", "NOP", "TLC", "SAR", "MUE", "BUB") else ("trap" in gear)
+        if code not in best or prefer: best[code] = row
+    species = sorted(best.values(), key=lambda x: -(num(x["cpue"]) or 0))
     rec = {"dow": dow, "name": res.get("lakeName") or base.get("name"), "county": res.get("countyName") or base.get("county"),
-           "acres": res.get("areaAcres") or base.get("acres"), "maxDepthFt": res.get("maxDepth") or res.get("maxDepthFt"),
-           "lat": base.get("lat"), "lon": base.get("lon"), "source": "dnr", "fetchedAt": time.strftime("%Y-%m-%d"),
-           "survey": {"date": s0.get("surveyDate"), "type": s0.get("surveyType"), "species": sorted(best.values(), key=lambda x: -float(x["cpue"] or 0))} if s0 else None,
-           "links": {"lakefinder": f"https://www.dnr.state.mn.us/lakefind/lake.html?id={dow}"},
-           "raw": res}
-    write(DATA / "lakes" / f"{dow}.json", rec)
-    return rec
+           "acres": num(res.get("areaAcres")) or base.get("acres"), "maxDepthFt": num(res.get("maxDepth")), "littoralAcres": num(res.get("littoralArea")),
+           "clarityFt": num(res.get("averageWaterClarity")), "lat": base.get("lat"), "lon": base.get("lon"), "source": "dnr", "fetchedAt": time.strftime("%Y-%m-%d"),
+           "survey": {"date": s0.get("surveyDate"), "type": s0.get("surveyType"), "species": species} if s0 else None,
+           "links": {"lakefinder": f"https://www.dnr.state.mn.us/lakefind/lake.html?id={dow}"}}
+    if full: rec["raw"] = res
+    return rec, None
 
 
-# ---------------------------------------------------------------- 3. bathymetric contours (optional)
-def contours(dows):
-    print("3) DNR bathymetric contours…")
+# ---------------------------------------------------------------- 3. bathymetric contours
+def contours(dows, index_by_dow):
+    log("3) DNR bathymetric contours…")
     try:
-        import geopandas as gpd
+        import geopandas as gpd, pyogrio
     except ImportError:
-        print("   skip: pip install geopandas pyogrio  (contours are optional)"); return
-    cache = ROOT / "tools" / ".cache"; cache.mkdir(parents=True, exist_ok=True)
+        log("   skip: pip install geopandas pyogrio"); return
+    CACHE.mkdir(parents=True, exist_ok=True)
     src = None
     for u in BATHY_ZIPS:
-        f = cache / u.rsplit("/", 1)[1]
+        f = CACHE / u.rsplit("/", 1)[1]
         if not f.exists():
-            try: print(f"   downloading {u} (large, one time)…"); f.write_bytes(get(u, raw=True))
-            except Exception as e: print(f"   ! {e}"); continue
+            try:
+                log(f"   downloading {u} …"); f.write_bytes(get(u, raw=True, timeout=900))
+            except Exception as e:
+                log(f"   ! {e}"); continue
         src = f; break
-    if not src: print("   ! could not download bathymetry; check https://gisdata.mn.gov/dataset/water-lake-bathymetry"); return
-    import fiona
-    layers = fiona.listlayers(f"zip://{src}") if src.suffix == ".zip" else fiona.listlayers(src)
-    lyr = next((l for l in layers if "contour" in l.lower()), None)
-    gdf = gpd.read_file(f"zip://{src}", layer=lyr)
-    dowcol = next(c for c in gdf.columns if c.lower() in ("dowlknum", "dow", "dow_num", "lake_id"))
-    depcol = next(c for c in gdf.columns if c.lower() in ("depth", "abs_depth", "contour"))
+    if not src:
+        log("   ! no bathymetry download worked — find the current link at gis.data.mn.gov (search 'Lake Bathymetric') and update BATHY_ZIPS"); return
+    ex = CACHE / src.stem
+    if not ex.exists(): zipfile.ZipFile(src).extractall(ex)
+    cand = [p for p in ex.rglob("*") if p.suffix.lower() in (".gpkg", ".gdb", ".shp")]
+    path, layer = None, None
+    for p in cand:
+        for name, _ in pyogrio.list_layers(p):
+            if "contour" in name.lower() or "contour" in p.stem.lower():
+                path, layer = p, name; break
+        if path: break
+    if not path:
+        log(f"   ! no contour layer found in {src.name}: {[str(c.name) for c in cand]}"); return
+    gdf = gpd.read_file(path, layer=layer)
+    log(f"   {layer}: {len(gdf)} contour lines, columns {list(gdf.columns)}")
+    dowcol = next((c for c in gdf.columns if c.lower() in ("dowlknum", "dow", "dow_num", "lake_id", "dow_nbr")), None)
+    depcol = next((c for c in gdf.columns if c.lower() in ("depth", "abs_depth", "contour", "depth_ft")), None)
+    if not dowcol or not depcol:
+        log(f"   ! can't find DOW/depth columns in {list(gdf.columns)}"); return
+    gdf["_dow"] = gdf[dowcol].astype(str).str.split(".").str[0].str.zfill(8)
+    have = set(gdf["_dow"].unique())
+    for d in have:
+        if d in index_by_dow: index_by_dow[d]["hasContours"] = True
+    log(f"   contours exist for {len(have)} lakes")
     for dow in dows:
-        sub = gdf[gdf[dowcol].astype(str).str.zfill(8) == dow]
+        sub = gdf[gdf["_dow"] == dow]
         if sub.empty:
-            print(f"   {dow}: no DNR contours for this lake (common for big shallow lakes like Upper Red → use your drilled-hole depth map)"); continue
-        sub = sub.to_crs(4326); sub["geometry"] = sub.geometry.simplify(0.00003)
-        fc = json.loads(sub[[depcol, "geometry"]].rename(columns={depcol: "depth"}).to_json())
-        write(DATA / "lakes" / f"{dow}.contours.json", fc)
+            log(f"   {dow}: no DNR contours (normal for big shallow lakes like Upper Red → use the drilled-hole depth map)"); continue
+        sub = sub.to_crs(4326)
+        sub["geometry"] = sub.geometry.simplify(0.00003)
+        out = sub[[depcol, "geometry"]].rename(columns={depcol: "depth"})
+        out["depth"] = out["depth"].abs()
+        write(DATA / "lakes" / f"{dow}.contours.json", json.loads(out.to_json()))
 
 
-# ---------------------------------------------------------------- 4. Red Lake Nation boundary (geofence)
+# ---------------------------------------------------------------- 4. state records
+class _Tables(html.parser.HTMLParser):
+    def __init__(self):
+        super().__init__(); self.tables, self.row, self.cell, self.inc = [], None, "", False
+    def handle_starttag(self, t, a):
+        if t == "table": self.tables.append([])
+        elif t == "tr" and self.tables: self.row = []
+        elif t in ("td", "th") and self.row is not None: self.inc, self.cell = True, ""
+    def handle_endtag(self, t):
+        if t in ("td", "th") and self.inc: self.row.append(re.sub(r"\s+", " ", self.cell).strip()); self.inc = False
+        elif t == "tr" and self.row is not None:
+            if self.row: self.tables[-1].append(self.row)
+            self.row = None
+    def handle_data(self, d):
+        if self.inc: self.cell += d
+
+
+def records():
+    log("4) State record fish…")
+    out = []
+    for cat, url in RECORD_PAGES.items():
+        try:
+            p = _Tables(); p.feed(get(url, raw=True).decode("utf-8", "replace"))
+            for tbl in p.tables:
+                if len(tbl) < 2: continue
+                hdr = [h.lower() for h in tbl[0]]
+                for r in tbl[1:]:
+                    row = dict(zip(hdr, r))
+                    fish = row.get("fish") or row.get("species")
+                    if not fish: continue
+                    out.append({"category": cat, "fish": fish, "lbs": num(row.get("lbs.")), "oz": num(row.get("oz.")),
+                                "inches": num(row.get("inches") or row.get("length 1") or row.get("length")),
+                                "place": row.get("place caught"), "county": row.get("county"), "date": row.get("caught")})
+            log(f"   {cat}: ok")
+        except Exception as e:
+            log(f"   ! {cat}: {e}")
+    if out: write(DATA / "records.json", out)
+
+
+# ---------------------------------------------------------------- 5. Red Lake Nation boundary
 def red_lake_boundary():
-    print("4) Red Lake Reservation boundary (Census TIGERweb)…")
+    log("5) Red Lake Reservation boundary (Census TIGERweb)…")
     try:
         meta = get(TIGER, {"f": "json"})
         lid = next(l["id"] for l in meta["layers"] if "Federal American Indian Reservations" in l["name"])
         fc = get(f"{TIGER}/{lid}/query", {"where": "NAME LIKE 'Red Lake%'", "outFields": "NAME,GEOID", "outSR": 4326, "f": "geojson"})
         if not fc.get("features"): raise RuntimeError("no features")
-        fc["properties"] = {"note": "Census TIGER reservation boundary. Verify against DNR Upper Red Lake map / posted markers — TIGER is not a survey-grade line."}
+        fc["properties"] = {"note": "Census TIGER reservation boundary — verify against DNR Upper Red Lake map and posted markers."}
         write(DATA / "boundaries" / "red-lake-nation.json", fc)
     except Exception as e:
-        print(f"   ! boundary fetch failed: {e}")
+        log(f"   ! boundary fetch failed: {e}")
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--lakes", nargs="*", default=["04003501"], help="DOW numbers to pull full detail for (default: Upper Red)")
-    ap.add_argument("--all-surveys", action="store_true", help="pull detail for every surveyed lake (slow)")
-    ap.add_argument("--contours", action="store_true", help="extract DNR depth contours for --lakes (needs geopandas)")
-    ap.add_argument("--skip-index", action="store_true")
+    ap.add_argument("--lakes", nargs="*", default=DEFAULT_LAKES, help="DOWs to pull full detail (+ contours) for")
+    ap.add_argument("--all-surveys", action="store_true", help="species summary for every surveyed lake (slow)")
+    ap.add_argument("--contours", action="store_true", help="DNR depth contours for --lakes (needs geopandas)")
     a = ap.parse_args()
-    idx = [] if a.skip_index else lake_index()
+    t0 = time.time()
+    log(f"IceLog DNR fetch — {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())}")
+
+    idx = lake_index()
     by = {r["dow"]: r for r in idx}
-    dows = list(by) if a.all_surveys else a.lakes
-    print(f"2) Survey detail for {len(dows)} lake(s)…")
-    for i, d in enumerate(dows):
-        lake_detail(d, by)
-        if a.all_surveys: time.sleep(0.5)  # be polite to DNR servers
-    if a.contours: contours(a.lakes)
+    sp_path = DATA / "lakes-species.json"
+    species = json.loads(sp_path.read_text()) if sp_path.exists() else {}
+
+    log(f"2) Survey detail for {len(a.lakes)} lake(s)…")
+    for d in a.lakes:
+        rec, err = lake_detail(d, by.get(d, {}), full=True)
+        if not rec: log(f"   ! {d}: {err}"); continue
+        write(DATA / "lakes" / f"{d}.json", rec)
+        species[d] = {"d": (rec["survey"] or {}).get("date"), "s": [[s["code"], num(s["cpue"]), num(s["avgWtLb"])] for s in (rec["survey"] or {}).get("species", [])]}
+        if d in by and rec.get("maxDepthFt"): by[d]["maxDepthFt"] = rec["maxDepthFt"]
+
+    if a.all_surveys:
+        todo = [d for d in by if d not in a.lakes]
+        log(f"2b) Species summary for {len(todo)} more lakes (throttled)…")
+        fails = 0
+        for i, d in enumerate(todo):
+            rec, err = lake_detail(d, by[d], full=False)
+            if rec and rec.get("survey"):
+                species[d] = {"d": rec["survey"].get("date"), "s": [[s["code"], num(s["cpue"]), num(s["avgWtLb"])] for s in rec["survey"]["species"]]}
+                if rec.get("maxDepthFt"): by[d]["maxDepthFt"] = rec["maxDepthFt"]
+            elif err: fails += 1
+            if i % 250 == 0: log(f"   {i}/{len(todo)} (failures so far: {fails})")
+            if fails > 200 and fails > i * 0.8: log("   ! mostly failing — LakeFinder endpoint may have changed; stopping"); break
+            time.sleep(0.4)
+
+    if a.contours: contours(a.lakes, by)
+    for d in species:
+        if d in by: by[d]["hasSurvey"] = True
+    if idx: write(DATA / "lakes-index.json", sorted(by.values(), key=lambda r: r["name"]))
+    if species: write(sp_path, species)
+    records()
     red_lake_boundary()
-    print("Done. git add data && git commit -m 'refresh DNR data' && git push")
+    log(f"Done in {(time.time()-t0)/60:.1f} min.")
+    (DATA / "fetch-log.txt").write_text("\n".join(LOG) + "\n")
 
 
 if __name__ == "__main__":

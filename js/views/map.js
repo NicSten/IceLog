@@ -70,6 +70,7 @@
         </div>
       </div>
       <div style="position:fixed;right:10px;bottom:86px;z-index:500;display:flex;flex-direction:column;gap:8px">
+        <a class="btn" href="#explore" title="Explore MN lakes" style="text-decoration:none;text-align:center">MN</a>
         <button class="btn" id="bFollow" title="Follow me">◎</button>
         <button class="btn" id="bLayers" title="Layers">▤</button>
         <button class="btn" id="bOffline" title="Save area offline">⤓</button>

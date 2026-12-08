@@ -1,0 +1,96 @@
+/* EXPLORE — every surveyed MN lake on a map: filter by species, tap for fish, best times, records, plan a trip */
+(function (IL) {
+  const FILTERS = ['walleye', 'perch', 'crappie', 'sunfish', 'pike', 'muskie', 'eelpout', 'tullibee', 'bass', 'trout'];
+  const REC_KEYS = { walleye: /walleye/i, perch: /perch/i, crappie: /crappie/i, sunfish: /bluegill|sunfish|pumpkinseed/i, pike: /northern pike/i, muskie: /muskellunge|muskie/i,
+    eelpout: /burbot|eelpout/i, tullibee: /tullibee|cisco|whitefish/i, bass: /bass/i, trout: /trout|splake/i, sauger: /sauger/i };
+  const norm = (s) => (s || '').toLowerCase().replace(/\b(lake|lakes|the|of)\b/g, '').replace(/[^a-z]/g, '');
+
+  IL.views.explore = {
+    async render(el) {
+      const [idx, sp, recs] = await Promise.all([IL.lakes.loadIndex(), IL.lakes.loadSpecies(), IL.lakes.loadRecords()]);
+      const st = (IL.state.explore ||= { filter: null });
+      const lakes = idx.filter((l) => l.lat && l.lon);
+
+      el.innerHTML = `
+      <div id="xmap" style="position:fixed;inset:0 0 70px 0;background:#0e1d2b"></div>
+      <div style="position:fixed;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;z-index:500">
+        <div class="card" style="margin:0;padding:10px;background:#152130ee">
+          <div class="row"><a class="btn sm" href="#map" style="text-decoration:none">◎ My lake</a><input id="xq" placeholder="Search ${lakes.length.toLocaleString()} lakes" autocomplete="off" style="padding:9px 12px"></div>
+          <div class="chips" id="xf" style="flex-wrap:nowrap;overflow-x:auto;margin-top:8px;gap:6px">${FILTERS.map((f) => `<button class="chip ${st.filter === f ? 'on' : ''}" data-f="${f}" style="min-height:36px;padding:6px 10px;flex:none">${IL.sp(f).name}</button>`).join('')}</div>
+          <div class="list" id="xres" style="max-height:40vh;overflow:auto"></div>
+        </div>
+      </div>
+      <div id="xleg" style="position:fixed;left:8px;bottom:80px;z-index:500" class="pill"></div>
+      <div id="xsheet" class="card" style="position:fixed;left:8px;right:8px;bottom:78px;z-index:600;display:none;max-height:62vh;overflow:auto;background:#152130f8"></div>`;
+
+      const map = L.map('xmap', { zoomControl: false, preferCanvas: true }).setView([46.4, -94.3], 6);
+      if (!window.IL_BUNDLED) L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 16, maxZoom: 18, attribution: 'USGS The National Map' }).addTo(map);
+      // preview has no basemap tiles → rough state outline for context only (not survey-accurate)
+      if (window.IL_BUNDLED) L.polyline([[49,-97.23],[49,-95.15],[49.38,-95.15],[49.0,-94.95],[48.7,-94.6],[48.6,-93.4],[48.35,-92.0],[48.1,-90.0],[48.0,-89.5],[47.3,-91.0],[46.75,-92.1],[46.65,-92.3],[46.07,-92.29],[45.57,-92.75],[45.0,-92.8],[44.75,-92.75],[44.55,-92.3],[44.35,-91.9],[43.85,-91.25],[43.5,-91.22],[43.5,-96.45],[45.3,-96.45],[45.6,-96.56],[46.0,-96.6],[46.9,-96.78],[47.6,-96.85],[48.0,-97.0],[48.5,-97.15],[49,-97.23]], { color: '#3b5470', weight: 1.5, interactive: false }).addTo(map);
+      const layer = L.layerGroup().addTo(map);
+
+      const cpueOf = (dow, f) => { const e = sp[dow]; if (!e) return null; const rows = e.s.filter((r) => IL.DNR_CODES[r[0]] === f); if (!rows.length) return null; return IL.sum(rows, (r) => r[1] || 0) || 0.0001; };
+      const draw = () => {
+        layer.clearLayers();
+        let shown = lakes, vals = [];
+        if (st.filter) { shown = lakes.filter((l) => cpueOf(l.dow, st.filter) != null); vals = shown.map((l) => cpueOf(l.dow, st.filter)).sort((a, b) => a - b); }
+        const q = (v) => (vals.length ? vals.findIndex((x) => x >= v) / vals.length : 0.5);
+        shown.forEach((l) => {
+          const r = Math.max(3, Math.min(11, Math.log10((l.acres || 100) + 1) * 2.2));
+          const c = st.filter ? cpueOf(l.dow, st.filter) : null, k = c != null ? q(c) : null;
+          const color = st.filter ? (k > 0.75 ? '#4fd18b' : k > 0.4 ? '#f2c14e' : '#ff9f5a') : sp[l.dow] ? '#7cc8f0' : '#6c8299';
+          L.circleMarker([l.lat, l.lon], { radius: r, color: '#0b1118', weight: 1, fillColor: color, fillOpacity: 0.9 }).on('click', () => open(l)).bindTooltip(l.name).addTo(layer);
+        });
+        IL.$('#xleg').innerHTML = st.filter
+          ? `<span style="color:#4fd18b">●</span> top 25% &nbsp;<span style="color:#f2c14e">●</span> mid &nbsp;<span style="color:#ff9f5a">●</span> low — ${IL.sp(st.filter).name} per net · ${shown.length} lakes`
+          : `${lakes.length.toLocaleString()} lakes · species: ${IL.esc(IL.lakes.speciesSource)}`;
+      };
+
+      const open = async (l) => {
+        map.setView([l.lat, l.lon], Math.max(map.getZoom(), 10));
+        const e = sp[l.dow], info = await IL.lakes.info(l.dow);
+        const rows = (e?.s || []).filter((r) => IL.DNR_NAMES[r[0]] || IL.DNR_CODES[r[0]]);
+        const maxC = Math.max(1, ...rows.map((r) => r[1] || 0));
+        const now = new Date(), sun = IL.astro.sun(now, l.lat, l.lon), ds = IL.astro.dayScore(now, l.lat, l.lon), mp = IL.astro.moonPhase(now);
+        const majors = ds.sol.filter((w) => w.type === 'major');
+        const here = recs.filter((r) => norm(r.place) && norm(r.place) === norm(l.name));
+        const spHere = [...new Set(rows.map((r) => IL.DNR_CODES[r[0]]).filter(Boolean))];
+        const stateRecs = spHere.flatMap((s) => recs.filter((r) => REC_KEYS[s]?.test(r.fish) && r.category !== 'catch-release').slice(0, 1).map((r) => ({ ...r, s })));
+        const fmtRec = (r) => `${r.lbs != null ? `${r.lbs} lb ${r.oz || 0} oz` : `${r.inches}"`}`;
+        const sheet = IL.$('#xsheet'); sheet.style.display = 'block';
+        sheet.innerHTML = `
+          <div class="row between"><div><h2 style="font-size:20px">${IL.esc(l.name)}</h2><div class="sm muted">${IL.esc(l.county || '')} County · DOW ${l.dow}</div></div><button class="btn sm" id="xclose">✕</button></div>
+          <div class="grid3" style="margin-top:10px;text-align:center">
+            <div class="stat"><div class="v" style="font-size:20px">${l.acres ? Math.round(l.acres).toLocaleString() : info?.acres ? Math.round(info.acres).toLocaleString() : '–'}</div><div class="k">acres</div></div>
+            <div class="stat"><div class="v" style="font-size:20px">${l.maxDepthFt ?? info?.maxDepthFt ?? '–'}<small>ft</small></div><div class="k">max depth</div></div>
+            <div class="stat"><div class="v" style="font-size:20px">${e?.d ? new Date(e.d).getFullYear() : '–'}</div><div class="k">DNR survey</div></div>
+          </div>
+          ${here.length ? `<div class="card" style="background:#f2c14e14;border-color:var(--warn);margin:10px 0 0">${here.map((r) => `🏆 <b>State record ${IL.esc(r.fish)}</b> came from here — ${fmtRec(r)}${r.date ? ', ' + IL.esc(r.date) : ''}${/^(12|[123])\//.test(r.date || '') ? ' ❄ through the ice' : ''}`).join('<br>')}</div>` : ''}
+          <h3 style="margin-top:14px">Fish here <span class="act">${e?.src === 'built-in' ? 'species only — DNR numbers after data run' : 'DNR catch per net'}</span></h3>
+          ${rows.length ? `<div class="bars">${rows.slice(0, 10).map((r) => { const id = IL.DNR_CODES[r[0]], c = IL.sp(id || 'other').color; return `<div class="b"><span>${IL.esc(IL.DNR_NAMES[r[0]] || r[0])}</span><div class="track"><div class="fill" style="width:${r[1] ? (r[1] / maxC) * 100 : 100}%;background:${c};${r[1] ? '' : 'opacity:.35'}"></div></div><b style="text-align:right">${r[1] != null ? (+r[1]).toFixed(1) : '✓'}</b></div>`; }).join('')}</div>
+            ${rows.some((r) => r[2]) ? `<p class="sm faint" style="margin:4px 0 0">Avg weight: ${rows.filter((r) => r[2]).slice(0, 4).map((r) => `${IL.DNR_NAMES[r[0]] || r[0]} ${(+r[2]).toFixed(2)} lb`).join(' · ')}</p>` : ''}`
+            : `<p class="sm muted">No survey data loaded for this lake yet.</p>`}
+          <h3 style="margin-top:14px">Today's best times</h3>
+          <div class="list">
+            <div class="it"><div class="main"><b>Dawn ${IL.fmtTime(new Date(+sun.rise - 45 * 60e3))} – ${IL.fmtTime(new Date(+sun.rise + 90 * 60e3))}</b><span>Sunrise ${IL.fmtTime(sun.rise)}</span></div></div>
+            <div class="it"><div class="main"><b>Dusk ${IL.fmtTime(new Date(+sun.set - 90 * 60e3))} – ${IL.fmtTime(new Date(+sun.set + 45 * 60e3))}</b><span>Sunset ${IL.fmtTime(sun.set)}</span></div></div>
+            <div class="it"><div class="main"><b>${mp.icon} Majors ${majors.map((w) => IL.fmtTime(w.center)).join(' & ') || '—'}</b><span>${mp.name} · moon day ${ds.score} ${ds.label}</span></div></div>
+          </div>
+          ${stateRecs.length ? `<h3 style="margin-top:14px">MN records for fish here</h3><div class="list">${stateRecs.map((r) => `<div class="it">${IL.spIcon(r.s)}<div class="main"><b>${fmtRec(r)}${r.verify ? ' *' : ''}</b><span>${IL.esc(r.fish)} · ${IL.esc(r.place || '')}${r.date ? ', ' + IL.esc(r.date) : ''}</span></div></div>`).join('')}</div>` : ''}
+          <div class="grid2" style="margin-top:12px"><button class="btn pri" id="xplan">Plan a trip here</button><button class="btn" id="xinfo">Lake details</button></div>
+          <a class="sm ice" style="display:block;margin-top:10px" href="https://www.dnr.state.mn.us/lakefind/lake.html?id=${l.dow}" target="_blank" rel="noopener">Open in DNR LakeFinder ↗</a>`;
+        IL.$('#xclose').onclick = () => (sheet.style.display = 'none');
+        const ensure = async () => { if (!(await IL.db.get('lakes', l.dow)) && !(await IL.db.all('lakes')).some((x) => x.dow === l.dow)) await IL.db.put('lakes', { id: l.dow, dow: l.dow, name: l.name, county: l.county, lat: l.lat, lon: l.lon }); return (await IL.db.all('lakes')).find((x) => x.dow === l.dow); };
+        IL.$('#xplan').onclick = async () => { const rec = await ensure(); IL.state.plan = { lakeId: rec.id, species: spHere[0] && ['walleye', 'perch', 'crappie', 'sunfish', 'pike', 'eelpout'].includes(spHere[0]) ? spHere[0] : 'walleye' }; IL.go('plan'); };
+        IL.$('#xinfo').onclick = () => { IL.state.lakeDow = l.dow; IL.go('lake'); };
+      };
+
+      IL.$('#xf').onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; st.filter = st.filter === b.dataset.f ? null : b.dataset.f; IL.$$('#xf .chip').forEach((c) => c.classList.toggle('on', c.dataset.f === st.filter)); draw(); };
+      IL.$('#xq').oninput = (e) => { IL.$('#xres').innerHTML = IL.lakes.search(e.target.value).slice(0, 8).map((l) => `<div class="it" data-dow="${l.dow}" style="cursor:pointer"><div class="main"><b>${IL.esc(l.name)}</b><span>${IL.esc(l.county || '')}</span></div></div>`).join(''); };
+      IL.$('#xres').onclick = (e) => { const it = e.target.closest('[data-dow]'); if (!it) return; IL.$('#xres').innerHTML = ''; IL.$('#xq').value = ''; const l = lakes.find((x) => x.dow === it.dataset.dow); if (l) open(l); };
+      draw();
+      if (IL.state.exploreOpen) { const l = lakes.find((x) => x.dow === IL.state.exploreOpen); IL.state.exploreOpen = null; if (l) open(l); }
+      if (window.IL_BUNDLED) IL.toast('Preview: 6 built-in lakes — the DNR run adds ~4,500');
+    },
+  };
+})(window.IL);

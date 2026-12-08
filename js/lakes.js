@@ -28,6 +28,22 @@
       }
       return rec || (IL.LAKE_SEED || []).find((l) => l.dow === dow) || null;
     },
+    // statewide species summary {dow:{d,s:[[code,cpue,avgWt]]}} — from DNR workflow, else built-in seed
+    species: null,
+    async loadSpecies() {
+      if (IL.lakes.species) return IL.lakes.species;
+      const j = !window.IL_BUNDLED && (await cacheJSON('data/lakes-species.json'));
+      IL.lakes.species = j || IL.SPECIES_SEED || {};
+      IL.lakes.speciesSource = j ? 'DNR surveys' : 'built-in (approximate)';
+      return IL.lakes.species;
+    },
+    records: null,
+    async loadRecords() {
+      if (IL.lakes.records) return IL.lakes.records;
+      const j = !window.IL_BUNDLED && (await cacheJSON('data/records.json'));
+      IL.lakes.records = j || IL.RECORDS_SEED || []; IL.lakes.recordsSource = j ? 'DNR' : 'built-in';
+      return IL.lakes.records;
+    },
     async contours(dow) { return window.IL_BUNDLED ? null : cacheJSON(`data/lakes/${dow}.contours.json`); },
     async noGoZones() { return window.IL_BUNDLED ? null : cacheJSON('data/boundaries/red-lake-nation.json'); },
   };

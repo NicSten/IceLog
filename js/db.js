@@ -1,7 +1,7 @@
 /* IceLog data layer: IndexedDB with an in-memory fallback (private tabs / sandboxed previews) */
 (function (IL) {
-  const NAME = 'icelog', VERSION = 2;
-  const STORES = ['lakes', 'spots', 'sessions', 'tipups', 'events', 'catches', 'ice', 'weatherCache', 'gear', 'regs', 'settings', 'photos', 'holes', 'tracks', 'waypoints', 'lakeInfo'];
+  const NAME = 'icelog', VERSION = 3;
+  const STORES = ['lakes', 'spots', 'sessions', 'tipups', 'events', 'catches', 'ice', 'weatherCache', 'gear', 'regs', 'settings', 'photos', 'holes', 'tracks', 'waypoints', 'lakeInfo', 'plans'];
   let idb = null;
   const mem = Object.fromEntries(STORES.map((s) => [s, new Map()]));
 

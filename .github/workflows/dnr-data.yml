@@ -1,0 +1,66 @@
+# Pulls Minnesota DNR lake data in the cloud and commits it to data/ — no PC needed.
+# Run it: GitHub app or github.com → IceLog → Actions → "DNR data" → Run workflow.
+name: DNR data
+
+on:
+  workflow_dispatch:
+    inputs:
+      all_surveys:
+        description: "Species for every surveyed lake (~1-1.5 h)"
+        type: boolean
+        default: true
+      contours:
+        description: "DNR depth contours for the lakes below"
+        type: boolean
+        default: true
+      lakes:
+        description: "DOW numbers for full detail + contours (space separated, blank = defaults)"
+        type: string
+        default: ""
+  push:
+    branches: [main]
+    paths: [".github/workflows/dnr-data.yml", "tools/fetch_dnr.py"]
+  schedule:
+    - cron: "17 9 1 11,12,1,2 *"   # 1st of Nov–Feb, catches new surveys + winter regs season
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dnr-data
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install contour tools
+        run: pip install --quiet geopandas pyogrio
+      - name: Fetch DNR data
+        env:
+          ALL: ${{ github.event_name != 'workflow_dispatch' || inputs.all_surveys }}
+          CONTOURS: ${{ github.event_name != 'workflow_dispatch' || inputs.contours }}
+          LAKES: ${{ inputs.lakes }}
+        run: |
+          ARGS=""
+          [ "$ALL" = "true" ] && ARGS="$ARGS --all-surveys"
+          [ "$CONTOURS" = "true" ] && ARGS="$ARGS --contours"
+          [ -n "$LAKES" ] && ARGS="$ARGS --lakes $LAKES"
+          python tools/fetch_dnr.py $ARGS
+      - name: Commit results
+        if: always()
+        run: |
+          git config user.name "icelog-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data
+          if git diff --cached --quiet; then echo "No data changes"; exit 0; fi
+          sed -i "s/const VERSION = 'icelog-v[0-9.]*\(-d[0-9]*\)\?';/const VERSION = 'icelog-v0.4.0-d$(date +%y%m%d%H%M)';/" sw.js
+          git add sw.js
+          git commit -m "DNR data refresh $(date -u +%Y-%m-%d)"
+          git pull --rebase --quiet
+          git push

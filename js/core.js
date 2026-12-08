@@ -36,7 +36,7 @@ window.IL = window.IL || { views: {}, state: {} };
     const all = series.flatMap((s) => s.values.filter((v) => v != null));
     if (!all.length) return `<p class="sm faint" style="margin:0">No data yet.</p>`;
     const lo = min ?? Math.min(...all), hi = max ?? Math.max(...all);
-    const pl = 28, pr = 6, pt = 8, pb = 18, iw = w - pl - pr, ih = h - pt - pb;
+    const pl = Math.max(28, String(Math.round(hi)).length * 6.5 + 10), pr = 6, pt = 8, pb = 18, iw = w - pl - pr, ih = h - pt - pb;
     const n = Math.max(...series.map((s) => s.values.length));
     const x = (i) => pl + (n <= 1 ? 0 : (i / (n - 1)) * iw);
     const y = (v) => pt + ih - ((v - lo) / (hi - lo || 1)) * ih;
@@ -74,6 +74,7 @@ window.IL = window.IL || { views: {}, state: {} };
     { id: 'ontheice', label: 'On Ice', icon: '<path d="M3 20h18M6 20l3-9h6l3 9M12 11V3m0 0l4 3-4 1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' },
     { id: 'map', label: 'Map', icon: '<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>' },
     { id: 'log', label: 'Log', icon: '', cls: 'log' },
+    { id: 'plan', label: 'Plan', icon: '<rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' },
     { id: 'season', label: 'Season', icon: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' },
     { id: 'more', label: 'More', icon: '<circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/>' },
   ];
