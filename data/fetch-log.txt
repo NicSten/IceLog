@@ -1,20 +1,19 @@
-IceLog DNR fetch — 2026-12-08 02:01 UTC
+IceLog DNR fetch — 2026-12-08 04:30 UTC
 1) Lake index (DNR fisheries-surveyed lakes)…
-   fields: objectid, dnr_hydro_id, fw_id, dowlknum, pw_basin_name, pw_parent_name, pw_sub_name, sub_flag, wb_class, lake_class, acres, shore_mi, center_utm_x, center_utm_y, cty_name, dnr_region, fsh_office, outside_mn, delineated_by, delineation_date, delineation_src, delineation_notes, approved_by, approval_date, approval_notes
-   4383 lakes
-2) Survey detail for 8 lake(s)…
-   ! 04003501: https://maps2.dnr.state.mn.us/cgi-bin/lakefinder/detail.cgi?type=lake_survey&id=04003501 → <urlopen error [Errno -2] Name or service not known>
-   ! 48000200: https://maps2.dnr.state.mn.us/cgi-bin/lakefinder/detail.cgi?type=lake_survey&id=48000200 → <urlopen error [Errno -2] Name or service not known>
-   ! 39000200: https://maps2.dnr.state.mn.us/cgi-bin/lakefinder/detail.cgi?type=lake_survey&id=39000200 → <urlopen error [Errno -2] Name or service not known>
-   ! 11020300: https://maps2.dnr.state.mn.us/cgi-bin/lakefinder/detail.cgi?type=lake_survey&id=11020300 → <urlopen error [Errno -2] Name or service not known>
-   ! 11014700: https://maps2.dnr.state.mn.us/cgi-bin/lakefinder/detail.cgi?type=lake_survey&id=11014700 → <urlopen error [Errno -2] Name or service not known>
-   ! 69037800: https://maps2.dnr.state.mn.us/cgi-bin/lakefinder/detail.cgi?type=lake_survey&id=69037800 → <urlopen error [Errno -2] Name or service not known>
-   ! 04003000: https://maps2.dnr.state.mn.us/cgi-bin/lakefinder/detail.cgi?type=lake_survey&id=04003000 → <urlopen error [Errno -2] Name or service not known>
-   ! 82016700: https://maps2.dnr.state.mn.us/cgi-bin/lakefinder/detail.cgi?type=lake_survey&id=82016700 → <urlopen error [Errno -2] Name or service not known>
-2b) Species summary for 4375 more lakes (throttled)…
-   0/4375 (failures so far: 1)
-   ! mostly failing — LakeFinder endpoint may have changed; stopping
-3) DNR bathymetric contours…
+   ! lake index failed: {'code': 503, 'message': "User couldn't access this resource 'us_mn_state_dnr/env_lakes_surveyed_by_mndnr.mapserver'.", 'details': []}
+2) Survey detail for 9 lake(s)…
+  wrote data/lakes/04003501.json (259 KB)
+  wrote data/lakes/48000200.json (524 KB)
+  wrote data/lakes/39000200.json (511 KB)
+  wrote data/lakes/11020300.json (462 KB)
+  wrote data/lakes/11014700.json (486 KB)
+  wrote data/lakes/69037800.json (511 KB)
+  wrote data/lakes/04003000.json (293 KB)
+  wrote data/lakes/82016700.json (175 KB)
+  wrote data/lakes/62007300.json (45 KB)
+3) DNR bathymetric contours (map service)…
+   ! map service contours failed () — trying the bulk download
+3b) DNR bathymetric contours (bulk download)…
    downloading https://resources.gisdata.mn.gov/pub/gdrs/data/pub/us_mn_state_dnr/water_lake_bathymetry/gpkg_water_lake_bathymetry.zip …
    ! https://resources.gisdata.mn.gov/pub/gdrs/data/pub/us_mn_state_dnr/water_lake_bathymetry/gpkg_water_lake_bathymetry.zip → HTTP Error 404: Not Found
    downloading https://resources.gisdata.mn.gov/pub/gdrs/data/pub/us_mn_state_dnr/water_lake_bathymetry/fgdb_water_lake_bathymetry.zip …
@@ -22,12 +21,123 @@ IceLog DNR fetch — 2026-12-08 02:01 UTC
    downloading https://resources.gisdata.mn.gov/pub/gdrs/data/pub/us_mn_state_dnr/water_lake_bathymetry/shp_water_lake_bathymetry.zip …
    ! https://resources.gisdata.mn.gov/pub/gdrs/data/pub/us_mn_state_dnr/water_lake_bathymetry/shp_water_lake_bathymetry.zip → HTTP Error 404: Not Found
    ! no bathymetry download worked — find the current link at gis.data.mn.gov (search 'Lake Bathymetric') and update BATHY_ZIPS
-  wrote data/lakes-index.json (454 KB)
+3c) DNR scanned depth charts…
+   ! county 1: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=1 → HTTP Error 404: Not Found
+   ! county 2: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=2 → HTTP Error 404: Not Found
+   ! county 3: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=3 → HTTP Error 404: Not Found
+   ! county 4: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=4 → HTTP Error 404: Not Found
+   ! county 5: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=5 → HTTP Error 404: Not Found
+   ! county 6: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=6 → HTTP Error 404: Not Found
+   ! county 7: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=7 → HTTP Error 404: Not Found
+   ! county 8: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=8 → HTTP Error 404: Not Found
+   ! county 9: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=9 → HTTP Error 404: Not Found
+   ! county 10: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=10 → HTTP Error 404: Not Found
+   ! county 11: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=11 → HTTP Error 404: Not Found
+   ! county 12: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=12 → HTTP Error 404: Not Found
+   ! county 13: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=13 → HTTP Error 404: Not Found
+   ! county 14: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=14 → HTTP Error 404: Not Found
+   ! county 15: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=15 → HTTP Error 404: Not Found
+   ! county 16: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=16 → HTTP Error 404: Not Found
+   ! county 17: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=17 → HTTP Error 404: Not Found
+   ! county 18: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=18 → HTTP Error 404: Not Found
+   ! county 19: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=19 → HTTP Error 404: Not Found
+   ! county 20: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=20 → HTTP Error 404: Not Found
+   ! county 21: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=21 → HTTP Error 404: Not Found
+   ! county 22: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=22 → HTTP Error 404: Not Found
+   ! county 23: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=23 → HTTP Error 404: Not Found
+   ! county 24: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=24 → HTTP Error 404: Not Found
+   ! county 25: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=25 → HTTP Error 404: Not Found
+   ! county 26: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=26 → HTTP Error 404: Not Found
+   ! county 27: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=27 → HTTP Error 404: Not Found
+   ! county 28: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=28 → HTTP Error 404: Not Found
+   ! county 29: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=29 → HTTP Error 404: Not Found
+   ! county 30: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=30 → HTTP Error 404: Not Found
+   ! county 31: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=31 → HTTP Error 404: Not Found
+   ! county 32: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=32 → HTTP Error 404: Not Found
+   ! county 33: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=33 → HTTP Error 404: Not Found
+   ! county 34: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=34 → HTTP Error 404: Not Found
+   ! county 35: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=35 → HTTP Error 404: Not Found
+   ! county 36: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=36 → HTTP Error 404: Not Found
+   ! county 37: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=37 → HTTP Error 404: Not Found
+   ! county 38: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=38 → HTTP Error 404: Not Found
+   ! county 39: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=39 → HTTP Error 404: Not Found
+   ! county 40: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=40 → HTTP Error 404: Not Found
+   ! county 41: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=41 → HTTP Error 404: Not Found
+   ! county 42: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=42 → HTTP Error 404: Not Found
+   ! county 43: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=43 → HTTP Error 404: Not Found
+   ! county 44: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=44 → HTTP Error 404: Not Found
+   ! county 45: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=45 → HTTP Error 404: Not Found
+   ! county 46: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=46 → HTTP Error 404: Not Found
+   ! county 47: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=47 → HTTP Error 404: Not Found
+   ! county 48: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=48 → HTTP Error 404: Not Found
+   ! county 49: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=49 → HTTP Error 404: Not Found
+   ! county 50: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=50 → HTTP Error 404: Not Found
+   ! county 51: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=51 → HTTP Error 404: Not Found
+   ! county 52: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=52 → HTTP Error 404: Not Found
+   ! county 53: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=53 → HTTP Error 404: Not Found
+   ! county 54: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=54 → HTTP Error 404: Not Found
+   ! county 55: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=55 → HTTP Error 404: Not Found
+   ! county 56: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=56 → HTTP Error 404: Not Found
+   ! county 57: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=57 → HTTP Error 404: Not Found
+   ! county 58: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=58 → HTTP Error 404: Not Found
+   ! county 59: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=59 → HTTP Error 404: Not Found
+   ! county 60: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=60 → HTTP Error 404: Not Found
+   ! county 61: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=61 → HTTP Error 404: Not Found
+   ! county 62: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=62 → HTTP Error 404: Not Found
+   ! county 63: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=63 → HTTP Error 404: Not Found
+   ! county 64: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=64 → HTTP Error 404: Not Found
+   ! county 65: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=65 → HTTP Error 404: Not Found
+   ! county 66: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=66 → HTTP Error 404: Not Found
+   ! county 67: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=67 → HTTP Error 404: Not Found
+   ! county 68: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=68 → HTTP Error 404: Not Found
+   ! county 69: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=69 → HTTP Error 404: Not Found
+   ! county 70: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=70 → HTTP Error 404: Not Found
+   ! county 71: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=71 → HTTP Error 404: Not Found
+   ! county 72: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=72 → HTTP Error 404: Not Found
+   ! county 73: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=73 → HTTP Error 404: Not Found
+   ! county 74: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=74 → HTTP Error 404: Not Found
+   ! county 75: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=75 → HTTP Error 404: Not Found
+   ! county 76: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=76 → HTTP Error 404: Not Found
+   ! county 77: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=77 → HTTP Error 404: Not Found
+   ! county 78: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=78 → HTTP Error 404: Not Found
+   ! county 79: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=79 → HTTP Error 404: Not Found
+   ! county 80: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=80 → HTTP Error 404: Not Found
+   ! county 81: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=81 → HTTP Error 404: Not Found
+   ! county 82: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=82 → HTTP Error 404: Not Found
+   ! county 83: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=83 → HTTP Error 404: Not Found
+   ! county 84: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=84 → HTTP Error 404: Not Found
+   ! county 85: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=85 → HTTP Error 404: Not Found
+   ! county 86: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=86 → HTTP Error 404: Not Found
+   ! county 87: https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=87 → HTTP Error 404: Not Found
+   0 lakes have a scanned chart id
+  wrote data/lakes-index.json (455 KB)
+  wrote data/lakes-species.json (2 KB)
 4) State record fish…
    certified: ok
    historical: ok
    catch-release: ok
-  wrote data/records.json (16 KB)
+  wrote data/records.json (11 KB)
 5) Red Lake Reservation boundary (Census TIGERweb)…
   wrote data/boundaries/red-lake-nation.json (331 KB)
-Done in 33.9 min.
+2b) Species summary for 4374 more lakes (throttled)…
+   0/4374 (failures so far: 0)
+   250/4374 (failures so far: 37)
+   500/4374 (failures so far: 67)
+   750/4374 (failures so far: 96)
+   1000/4374 (failures so far: 130)
+   1250/4374 (failures so far: 161)
+   1500/4374 (failures so far: 188)
+   1750/4374 (failures so far: 224)
+   2000/4374 (failures so far: 253)
+   2250/4374 (failures so far: 277)
+   2500/4374 (failures so far: 304)
+   2750/4374 (failures so far: 348)
+   3000/4374 (failures so far: 383)
+   3250/4374 (failures so far: 407)
+   3500/4374 (failures so far: 434)
+   3750/4374 (failures so far: 476)
+   4000/4374 (failures so far: 531)
+   4250/4374 (failures so far: 589)
+  wrote data/lakes-index.json (583 KB)
+  wrote data/lakes-species.json (521 KB)
+Done in 55.4 min.
