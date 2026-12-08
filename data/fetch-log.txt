@@ -1,4 +1,4 @@
-IceLog DNR fetch — 2026-12-08 07:33 UTC
+IceLog DNR fetch — 2026-12-08 15:16 UTC
 1) Lake index (DNR fisheries-surveyed lakes)…
    fields: objectid, dnr_hydro_id, fw_id, dowlknum, pw_basin_name, pw_parent_name, pw_sub_name, sub_flag, wb_class, lake_class, acres, shore_mi, center_utm_x, center_utm_y, cty_name, dnr_region, fsh_office, outside_mn, delineated_by, delineation_date, delineation_src, delineation_notes, approved_by, approval_date, approval_notes
    4383 lakes
@@ -80,4 +80,4 @@ IceLog DNR fetch — 2026-12-08 07:33 UTC
    4250/4374 (failures so far: 589)
   wrote data/lakes-index.json (615 KB)
   wrote data/lakes-species.json (521 KB)
-Done in 32.5 min.
+Done in 44.2 min.
