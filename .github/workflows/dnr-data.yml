@@ -61,8 +61,10 @@ jobs:
           git config user.email "actions@users.noreply.github.com"
           git add data
           if git diff --cached --quiet; then echo "No data changes"; exit 0; fi
-          sed -i "s/const VERSION = 'icelog-v[0-9.]*\(-d[0-9]*\)\?';/const VERSION = 'icelog-v0.4.0-d$(date +%y%m%d%H%M)';/" sw.js
-          git add sw.js
-          git commit -m "DNR data refresh $(date -u +%Y-%m-%d)"
-          git pull --rebase --quiet
-          git push
+          git commit -q -m "DNR data refresh $(date -u +%Y-%m-%d)"
+          # only data/ is touched here, so rebasing onto newer app commits can't conflict; retry if main moves again
+          for i in 1 2 3 4 5; do
+            git pull --rebase -q origin main && git push -q origin HEAD:main && exit 0
+            echo "push attempt $i failed, retrying"; sleep $((i * 10))
+          done
+          exit 1
