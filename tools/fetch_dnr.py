@@ -43,7 +43,9 @@ LAKEFINDER_SEARCHES = [  # the data job tries these and logs which one answers
     "https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi",
 ]
 LAKEMAP_DIR = "https://files.dnr.state.mn.us/lakefind/data/lakemaps/"   # e.g. b0050010.pdf = map b0050, sheet 01, rev 0 (Leech)
-LAKEFINDER_KML = "https://maps1.dnr.state.mn.us/cgi-bin/mapserv?map=LAKEFINDER_KML_MAPFILE&mode=nquery&lake={dow}"  # outline + contours as KML
+LAKEFINDER_KML = "https://maps.dnr.state.mn.us/cgi-bin/mapserv/lakefinder_kml?mode=nquery&lake={dow}"  # outline + contours as KML
+LF_SEARCH = "https://maps.dnr.state.mn.us/cgi-bin/lakefinder/search.cgi"   # what the LakeFinder page uses: mapid + resources.lakeMap
+LF_SHOWMAP = "https://www.dnr.state.mn.us/lakefind/showmap.html?downum={dow}"  # lists the exact chart PDFs
 TIGER = "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer"
 RECORD_PAGES = {
     "certified": "https://www.dnr.state.mn.us/fishing/certified-weight.html",
@@ -300,6 +302,45 @@ def _search(endpoint, params):
     return [x for x in (lakes or []) if isinstance(x, dict)]
 
 
+def lf_lake(dow):
+    """LakeFinder's own lookup (JSONP) → dict with mapid list + resources.lakeMap flag."""
+    b = get(LF_SEARCH, {"context": "desktop", "id": dow, "callback": "foo"}, raw=True, timeout=40).decode("utf-8", "replace")
+    m = re.search(r"^\s*\w+\((.*)\)\s*;?\s*$", b, re.S)
+    j = json.loads(m.group(1) if m else b)
+    r = j.get("results") or []
+    return r[0] if r else {}
+
+
+def lf_chart_files(dow):
+    """Exact chart PDFs from LakeFinder's depth-map page; newest revision per sheet."""
+    html_ = get(LF_SHOWMAP.format(dow=dow), raw=True, timeout=60).decode("utf-8", "replace")
+    names = sorted(set(re.findall(r"lakemaps/([a-z]\d{4})(\d{2})(\d)\.pdf", html_, re.I)))
+    best = {}
+    for mid, sheet, rev in names:
+        k = (mid.lower(), sheet)
+        if k not in best or rev > best[k]: best[k] = rev
+    return [f"{LAKEMAP_DIR}{mid}{sheet}{rev}.pdf" for (mid, sheet), rev in sorted(best.items())]
+
+
+def chart_links(dows, existing):
+    """Fill existing[dow] = [pdf urls] for lakes that LakeFinder says have a depth map."""
+    n = 0
+    for i, dow in enumerate(dows):
+        if dow in existing and existing[dow]: continue
+        try:
+            lk = lf_lake(dow)
+            if not (lk.get("resources") or {}).get("lakeMap"): existing[dow] = []; continue
+            existing[dow] = lf_chart_files(dow)
+            if not existing[dow] and lk.get("mapid"):  # page parse failed → guess sheet 01 rev 0
+                existing[dow] = [f"{LAKEMAP_DIR}{str(m).lower()}010.pdf" for m in lk["mapid"]]
+            n += 1
+        except Exception as e:
+            if i < 5: log(f"   ! {dow}: {str(e)[-100:]}")
+        if i % 500 == 0 and i: log(f"   chart links {i}/{len(dows)} …")
+        time.sleep(0.25)
+    return n
+
+
 KNOWN_CHARTS = {"11020300": ["b0050"]}   # Leech (DNR link b0050010.pdf) — not in the bathymetry table
 
 
@@ -326,15 +367,20 @@ def lake_charts(chart_dows, index_by_dow=None):
     log(f"   {len(ids)} lakes have a scanned DNR chart id")
     if not ids: return
     out = DATA / "charts"; out.mkdir(parents=True, exist_ok=True)
-    urls = {}
+    old = DATA / "lakemaps.json"
+    urls = (json.loads(old.read_text()).get("urls") or {}) if old.exists() else {}
+    for dow in chart_dows: urls.pop(dow, None)               # always refresh your main lakes
+    chart_links(chart_dows, urls)
     for dow in chart_dows:
-        urls[dow] = [u for mid in ids.get(dow, [])[:3] for u in _chart_files(mid)]
-        log(f"   {dow}: ids {ids.get(dow)} → {[u.rsplit('/', 1)[1] for u in urls[dow]] or 'no chart file found'}")
+        if not urls.get(dow):                                 # LakeFinder had nothing → bathymetry-table id fallback
+            urls[dow] = [u for mid in ids.get(dow, [])[:3] for u in _chart_files(mid)]
+        log(f"   {dow}: {[u.rsplit('/', 1)[1] for u in urls[dow]] or 'no DNR depth map'}")
     write(DATA / "lakemaps.json", {"dir": LAKEMAP_DIR, "ids": ids, "urls": urls})
     import shutil, subprocess
     if not shutil.which("pdftoppm"): log("   skip PNG render: pdftoppm not installed"); return
     for dow, us in urls.items():
-        for n, u in enumerate(us[:4]):
+        if dow not in chart_dows: continue
+        for n, u in enumerate(us[:6]):
             try:
                 tmp = CACHE / u.rsplit("/", 1)[1]; CACHE.mkdir(parents=True, exist_ok=True); tmp.write_bytes(get(u, raw=True, timeout=180))
                 stem = out / f"{dow}-{n}"
@@ -461,7 +507,10 @@ def main():
 
     if a.contours:
         contours(a.lakes, by)
-        pass  # LakeFinder KML host (maps1) no longer exists — contours come from the bathymetry service only
+        try:
+            contours_kml(a.lakes)
+        except Exception as e:
+            log(f"   ! KML fallback failed: {e}")
     try:
         lake_charts(a.lakes, by)
     except Exception as e:
@@ -487,6 +536,17 @@ def main():
             if fails > 200 and fails > i * 0.8: log("   ! mostly failing — LakeFinder endpoint may have changed; stopping"); break
             time.sleep(0.4)
 
+    if a.all_surveys:
+        log("2c) Chart links for every lake (LakeFinder)…")
+        lm = DATA / "lakemaps.json"
+        cur = json.loads(lm.read_text()) if lm.exists() else {"dir": LAKEMAP_DIR, "ids": {}, "urls": {}}
+        cur.setdefault("urls", {})
+        n = chart_links(list(by), cur["urls"])
+        have = sum(1 for v in cur["urls"].values() if v)
+        log(f"   {have} lakes have DNR depth-map PDFs ({n} looked up this run)")
+        for d, v in cur["urls"].items():
+            if v and d in by: by[d]["hasChart"] = True
+        write(lm, cur)
     if a.all_surveys:
         for d in species:
             if d in by: by[d]["hasSurvey"] = True

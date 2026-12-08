@@ -33,7 +33,7 @@
       const draw = () => {
         layer.clearLayers();
         let shown = lakes, vals = [];
-        if (st.depth) shown = shown.filter((l) => l.hasContours);
+        if (st.depth) shown = shown.filter((l) => l.hasContours || l.hasChart);
         if (st.filter) { shown = shown.filter((l) => cpueOf(l.dow, st.filter) != null); vals = shown.map((l) => cpueOf(l.dow, st.filter)).sort((a, b) => a - b); }
         const q = (v) => (vals.length ? vals.findIndex((x) => x >= v) / vals.length : 0.5);
         shown.forEach((l) => {
