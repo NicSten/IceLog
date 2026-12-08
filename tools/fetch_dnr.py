@@ -31,7 +31,8 @@ LOG = []
 
 AGS = "https://enterprise.gisdata.mn.gov/aghost/rest/services/us_mn_state_dnr"
 SURVEYED_LAKES = f"{AGS}/env_lakes_surveyed_by_mndnr/MapServer"
-LAKEFINDER = "https://maps2.dnr.state.mn.us/cgi-bin/lakefinder/detail.cgi?type=lake_survey&id={dow}"
+LAKEFINDER = "https://maps.dnr.state.mn.us/cgi-bin/lakefinder/detail.cgi?type=lake_survey&id={dow}"  # maps2 host no longer resolves (Dec 2026)
+BATHY_REST = f"{AGS}/water_lake_bathymetry/MapServer"   # per-lake query, no giant download
 BATHY_BASE = "https://resources.gisdata.mn.gov/pub/gdrs/data/pub/us_mn_state_dnr/water_lake_bathymetry/"
 BATHY_ZIPS = [BATHY_BASE + f for f in ("gpkg_water_lake_bathymetry.zip", "fgdb_water_lake_bathymetry.zip", "shp_water_lake_bathymetry.zip")]
 TIGER = "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer"
@@ -138,9 +139,10 @@ def lake_detail(dow, base, full=True):
         prefer = ("gill" in gear) if code in ("WAE", "YEP", "NOP", "TLC", "SAR", "MUE", "BUB") else ("trap" in gear)
         if code not in best or prefer: best[code] = row
     species = sorted(best.values(), key=lambda x: -(num(x["cpue"]) or 0))
-    rec = {"dow": dow, "name": res.get("lakeName") or base.get("name"), "county": res.get("countyName") or base.get("county"),
-           "acres": num(res.get("areaAcres")) or base.get("acres"), "maxDepthFt": num(res.get("maxDepth")), "littoralAcres": num(res.get("littoralArea")),
-           "clarityFt": num(res.get("averageWaterClarity")), "lat": base.get("lat"), "lon": base.get("lon"), "source": "dnr", "fetchedAt": time.strftime("%Y-%m-%d"),
+    rec = {"dow": dow, "name": res.get("lakeName") or base.get("name"), "county": res.get("county") or res.get("countyName") or base.get("county"),
+           "acres": num(res.get("areaAcres")) or base.get("acres"), "maxDepthFt": num(res.get("maxDepthFeet") or res.get("maxDepth")),
+           "meanDepthFt": num(res.get("meanDepthFeet")), "littoralAcres": num(res.get("littoralAcres")), "shoreMi": num(res.get("shoreLengthMiles")),
+           "clarityFt": num(res.get("waterClarity")) if not isinstance(res.get("waterClarity"), (list, dict)) else None, "lat": base.get("lat"), "lon": base.get("lon"), "source": "dnr", "fetchedAt": time.strftime("%Y-%m-%d"),
            "survey": {"date": s0.get("surveyDate"), "type": s0.get("surveyType"), "species": species} if s0 else None,
            "links": {"lakefinder": f"https://www.dnr.state.mn.us/lakefind/lake.html?id={dow}"}}
     if full: rec["raw"] = res
@@ -148,8 +150,52 @@ def lake_detail(dow, base, full=True):
 
 
 # ---------------------------------------------------------------- 3. bathymetric contours
+def contours_rest(dows, index_by_dow):
+    """Query the DNR bathymetry map service per lake — small, fast, no geopandas. Returns True if it worked."""
+    log("3) DNR bathymetric contours (map service)…")
+    try:
+        meta = get(BATHY_REST, {"f": "json"})
+        layers = meta.get("layers", [])
+        cl = next(l for l in layers if "contour" in l["name"].lower())
+        ol = next((l for l in layers if "outline" in l["name"].lower()), None)
+        fields = [f["name"] for f in get(f"{BATHY_REST}/{cl['id']}", {"f": "json"}).get("fields", [])]
+        dowf = next(f for f in fields if f.lower() in ("dowlknum", "dow", "dow_num", "dow_nbr", "lake_id", "dowlknum_text"))
+        depf = next(f for f in fields if f.lower() in ("depth", "abs_depth", "contour", "depth_ft", "elev"))
+        log(f"   layer '{cl['name']}' fields: dow={dowf} depth={depf}")
+        if ol:  # which lakes have a depth map at all → hasContours flag for the explorer
+            ofields = [f["name"] for f in get(f"{BATHY_REST}/{ol['id']}", {"f": "json"}).get("fields", [])]
+            odow = next((f for f in ofields if f.lower() == dowf.lower()), dowf)
+            d = get(f"{BATHY_REST}/{ol['id']}/query", {"where": "1=1", "outFields": odow, "returnGeometry": "false", "returnDistinctValues": "true", "f": "json"})
+            have = {str(f["attributes"][odow]).split(".")[0].zfill(8) for f in d.get("features", [])}
+            for x in have:
+                if x in index_by_dow: index_by_dow[x]["hasContours"] = True
+            log(f"   depth maps exist for {len(have)} lakes")
+        for dow in dows:
+            feats, off = [], 0
+            while True:
+                q = get(f"{BATHY_REST}/{cl['id']}/query", {"where": f"{dowf}='{dow}' OR {dowf}='{dow.lstrip('0')}'", "outFields": depf, "outSR": 4326,
+                         "maxAllowableOffset": 0.00003, "resultOffset": off, "resultRecordCount": 2000, "f": "geojson"})
+                if "error" in q:  # numeric DOW field
+                    q = get(f"{BATHY_REST}/{cl['id']}/query", {"where": f"{dowf}={int(dow)}", "outFields": depf, "outSR": 4326,
+                             "maxAllowableOffset": 0.00003, "resultOffset": off, "resultRecordCount": 2000, "f": "geojson"})
+                fs = q.get("features", []); feats += fs
+                if len(fs) < 2000: break
+                off += len(fs)
+            if not feats:
+                log(f"   {dow}: no DNR contours (normal for big shallow lakes like Upper Red → use the drilled-hole depth map)"); continue
+            for f in feats:
+                v = f["properties"].pop(depf, None); f["properties"] = {"depth": abs(num(v) or 0)}
+            write(DATA / "lakes" / f"{dow}.contours.json", {"type": "FeatureCollection", "features": feats})
+            if dow in index_by_dow: index_by_dow[dow]["hasContours"] = True
+        return True
+    except Exception as e:
+        log(f"   ! map service contours failed ({e}) — trying the bulk download")
+        return False
+
+
 def contours(dows, index_by_dow):
-    log("3) DNR bathymetric contours…")
+    if contours_rest(dows, index_by_dow): return
+    log("3b) DNR bathymetric contours (bulk download)…")
     try:
         import geopandas as gpd, pyogrio
     except ImportError:
@@ -229,6 +275,12 @@ def records():
                     row = dict(zip(hdr, r))
                     fish = row.get("fish") or row.get("species")
                     if not fish: continue
+                    if " caught " in fish:  # strip photo caption glued onto the name
+                        fish = re.match(r"^([^,]+,\s?\S+)", fish).group(1) if "," in fish else fish.split()[0]
+                    if "," in fish and " x " not in fish:  # "Pike, Northern" → "Northern pike"
+                        a_, b_ = [x.strip() for x in fish.split(",", 1)]
+                        if b_ and " " not in a_: fish = f"{b_} {a_.lower()}"
+                    if not (num(row.get("lbs.")) or num(row.get("inches") or row.get("length 1") or row.get("length"))): continue  # open record
                     out.append({"category": cat, "fish": fish, "lbs": num(row.get("lbs.")), "oz": num(row.get("oz.")),
                                 "inches": num(row.get("inches") or row.get("length 1") or row.get("length")),
                                 "place": row.get("place caught"), "county": row.get("county"), "date": row.get("caught")})

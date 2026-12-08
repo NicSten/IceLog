@@ -55,7 +55,7 @@
         const majors = ds.sol.filter((w) => w.type === 'major');
         const here = recs.filter((r) => norm(r.place) && norm(r.place) === norm(l.name));
         const spHere = [...new Set(rows.map((r) => IL.DNR_CODES[r[0]]).filter(Boolean))];
-        const stateRecs = spHere.flatMap((s) => recs.filter((r) => REC_KEYS[s]?.test(r.fish) && r.category !== 'catch-release').slice(0, 1).map((r) => ({ ...r, s })));
+        const stateRecs = spHere.flatMap((s) => recs.filter((r) => REC_KEYS[s]?.test(r.fish) && !/ x |saugeye|hybrid|tiger/i.test(r.fish) && r.category !== 'catch-release').slice(0, 1).map((r) => ({ ...r, s })));
         const fmtRec = (r) => `${r.lbs != null ? `${r.lbs} lb ${r.oz || 0} oz` : `${r.inches}"`}`;
         const sheet = IL.$('#xsheet'); sheet.style.display = 'block';
         sheet.innerHTML = `

@@ -8,7 +8,7 @@ IL.RECORDS_SEED = [
   { category: 'historical', fish: 'Black crappie', lbs: 5, oz: 0, inches: 21, place: 'Vermillion River', county: 'Dakota', date: '1940' },
   { category: 'certified', fish: 'Muskellunge', lbs: 55, oz: 14, place: 'Mille Lacs Lake', county: 'Mille Lacs', date: '' },
   { category: 'certified', fish: 'Burbot (eelpout)', lbs: 19, oz: 3, inches: 36.25, place: 'Lake of the Woods', county: 'Lake of the Woods', date: '' },
-  { category: 'historical', fish: 'Walleye', lbs: 17, oz: 8, place: 'Seagull River', county: 'Cook', date: '5/13/1979', verify: true },
+  { category: 'historical', fish: 'Walleye', lbs: 17, oz: 8, place: 'Seagull River at Saganaga Lake', county: 'Cook', date: '5/13/1979' },
   { category: 'catch-release', fish: 'Northern pike (tie)', inches: 46.25, place: 'Mille Lacs Lake', county: 'Aitkin', date: '1/22/2023' },
   { category: 'catch-release', fish: 'Northern pike (tie)', inches: 46.25, place: 'Basswood Lake', county: 'Lake', date: '6/19/2021' },
 ];
