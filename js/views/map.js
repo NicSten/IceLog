@@ -147,7 +147,9 @@
       // --- live GPS dot ---
       const me = L.circleMarker([0, 0], { radius: 8, color: '#fff', weight: 3, fillColor: '#3e9bd0', fillOpacity: 1 });
       const acc = L.circle([0, 0], { radius: 10, color: '#3e9bd0', weight: 1, fillOpacity: 0.12 });
-      let follow = true;
+      // opened from Explore → show the whole lake first; tap ◎ to follow your GPS
+      let follow = !picked;
+      if (picked) { const fb = outl ? L.geoJSON(outl).getBounds() : chartLayer ? L.latLngBounds([corners.tl, corners.tr, corners.bl]) : null; if (fb?.isValid()) map.fitBounds(fb, { paddingTopLeft: [10, 130], paddingBottomRight: [60, 150] }); }
       const estDepth = (lat, lon) => {
         if (!lakeHoles.length) return null; let num = 0, den = 0;
         lakeHoles.forEach((h) => { const w = 1 / ((h.lat - lat) ** 2 + ((h.lon - lon) * 0.67) ** 2 + 1e-9) ** 1.5; num += w * h.depthFt; den += w; });
