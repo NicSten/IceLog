@@ -42,8 +42,10 @@
   const tileXY = (lat, lon, z) => [Math.floor(((lon + 180) / 360) * 2 ** z), Math.floor(((1 - Math.log(Math.tan((lat * Math.PI) / 180) + 1 / Math.cos((lat * Math.PI) / 180)) / Math.PI) / 2) * 2 ** z)];
   async function downloadArea(map, layers, onProgress) {
     const bnd = map.getBounds(), tiles = [];
-    for (const { url, max, min = 10 } of layers) {
-      for (let z = Math.max(min, map.getZoom() - 2); z <= Math.min(max, map.getZoom() + 3); z++) {
+    for (const { url, max, min = 10, all = false } of layers) {
+      // basemap: a few levels around the current zoom; coarse imagery (max z9–12): every level it has for this view
+      const lo = all ? min : Math.max(min, map.getZoom() - 2), hi = all ? max : Math.min(max, map.getZoom() + 3);
+      for (let z = lo; z <= hi; z++) {
         const [x0, y0] = tileXY(bnd.getNorth(), bnd.getWest(), z), [x1, y1] = tileXY(bnd.getSouth(), bnd.getEast(), z);
         for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) tiles.push(url.replace('{z}', z).replace('{x}', x).replace('{y}', y));
       }
@@ -279,7 +281,7 @@
         if (d > ARRIVE_M * 2.5) arrived = false;
       };
       IL.$('#navX').onclick = () => setNav(null);
-      el.addEventListener('click', async (e) => {
+      IL.$('#map').addEventListener('click', async (e) => {      // #map is rebuilt each render → no stacked handlers
         const b = e.target.closest('[data-nav]');
         if (b) { const [lat, lon] = b.dataset.nav.split(',').map(Number); setNav({ name: b.dataset.name, lat, lon, lakeId: lake.id }); return; }
         const del = e.target.closest('[data-delwp]');
@@ -456,7 +458,7 @@
         if (!src?.cacheable) return IL.toast('Switch to Satellite or Topo to save offline');
         if (window.IL_BUNDLED) return IL.toast('Preview can’t load map tiles — works in the installed app');
         const jobs = [{ url: src.url, max: src.max }];
-        if (imgLayer) { const s = IL.imagery.SOURCES[img.src]; jobs.push({ url: IL.imagery.url(img.src, img.date), max: s.max, min: Math.min(9, s.max) }); }
+        if (imgLayer) { const s = IL.imagery.SOURCES[img.src]; jobs.push({ url: IL.imagery.url(img.src, img.date), max: s.max, min: Math.max(6, s.max - 4), all: true }); }
         downloadArea(map, jobs, (m) => IL.toast(m));
       };
 
