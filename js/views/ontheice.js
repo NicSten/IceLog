@@ -151,7 +151,7 @@
         <div class="card"><h3>Shelter</h3><div class="chips" id="shel">${['Flip-over', 'Hub', 'Wheelhouse', 'Open ice'].map((x) => `<button class="chip ${x === shelter ? 'on' : ''}">${x}</button>`).join('')}</div></div>
         <button class="btn pri full" id="go">Start session</button>
         <p class="sm faint" style="text-align:center">Starts the clock, records your GPS track and pulls weather if you have signal.</p>
-        ${recent.length ? `<div class="card"><h3>Recent</h3><div class="list">${recent.map((r) => `<div class="it"><div class="main"><b>${IL.esc(lakes.find((l) => l.id === r.lakeId)?.name || '')}</b><span>${IL.fmtDate(r.startAt)} · ${IL.fmtMin(r.endAt - r.startAt)}</span></div></div>`).join('')}</div></div>` : ''}
+        ${recent.length ? `<div class="card"><h3>Recent <a class="act" href="#trips">all trips ›</a></h3><div class="list">${recent.map((r) => `<div class="it" style="cursor:pointer" onclick="location.hash='#map?replay=${r.id}'"><div class="main"><b>${IL.esc(lakes.find((l) => l.id === r.lakeId)?.name || '')}</b><span>${IL.fmtDate(r.startAt)} · ${IL.fmtMin(r.endAt - r.startAt)}</span></div></div>`).join('')}</div></div>` : ''}
       </div>`;
       IL.$('#lakes').onclick = (e) => { const b = e.target.closest('.chip'); if (b) { lakeId = b.dataset.id; draw(); } };
       IL.$('#shel').onclick = (e) => { const b = e.target.closest('.chip'); if (b) { shelter = b.textContent; draw(); } };

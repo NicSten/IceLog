@@ -15,6 +15,7 @@
           <a class="btn" href="#ice" style="text-align:center;text-decoration:none;padding:14px 6px">🧊 Ice safety</a>
           <a class="btn" href="#moon" style="text-align:center;text-decoration:none;padding:14px 6px">🌙 Moon</a>
         </div>
+        <a class="btn full" href="#trips" style="display:block;text-align:center;text-decoration:none;margin-top:10px;line-height:36px">▶ Past trips &amp; track replay</a>
         <div class="card"><h3>Data sources</h3><div class="list">
           <div class="it"><div class="main"><b>DNR lake index</b><span>${IL.esc(IL.lakes.indexSource || '')} · ${(IL.lakes.index || []).length.toLocaleString()} lakes</span></div></div>
           <div class="it"><div class="main"><b>Weather</b><span>Open-Meteo, live when you have signal, cached 48 h</span></div></div>

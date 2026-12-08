@@ -1,4 +1,5 @@
-/* MAP — live GPS, depth (DNR contours + your own drilled-hole depth map), catches, track, waypoints, no-go geofence */
+/* MAP — live GPS, depth (DNR contours + your own drilled-hole depth map), catches, track, waypoints, no-go geofence,
+   depth-range highlight, navigate-to, measure, public access, recent satellite imagery, and trip replay (#map?replay=<sessionId>) */
 (function (IL) {
   const TILE_SOURCES = {
     // USGS National Map = public domain, OK to cache for offline. OSM is view-only (no bulk prefetch).
@@ -7,9 +8,14 @@
     Streets: { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attr: '© OpenStreetMap', max: 19, cacheable: false },
   };
   const DEPTH_COLORS = ['#cfeefe', '#9fdcf6', '#6cc2ec', '#3e9bd0', '#2a78b0', '#1d5a8f', '#14406d', '#0c2b4d'];
+  const ZONE = [79, 209, 139];             // depth-range highlight color (#4fd18b)
+  const ARRIVE_M = 9.1;                    // 30 ft
+  const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const compass16 = (b) => ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'][Math.round(b / 22.5) % 16];
 
-  // IDW interpolation of your drilled holes → color-banded depth image (1-ft bands = contour look)
-  function depthImage(holes, bandFt = 1) {
+  // IDW interpolation of your drilled holes → color-banded depth image (1-ft bands = contour look).
+  // With a depth band on, water inside the band is painted bright green and everything else fades back.
+  function depthImage(holes, band, bandFt = 1) {
     const lats = holes.map((h) => h.lat), lons = holes.map((h) => h.lon);
     const b = { s: Math.min(...lats), n: Math.max(...lats), w: Math.min(...lons), e: Math.max(...lons) };
     const W = 160, H = Math.round(W * ((b.n - b.s) / ((b.e - b.w) * Math.cos(48 * Math.PI / 180)))) || 160;
@@ -22,104 +28,159 @@
       for (const h of holes) { const d2 = (h.lat - lat) ** 2 + ((h.lon - lon) * 0.67) ** 2; near = Math.min(near, d2); const wgt = 1 / (d2 + 1e-9) ** 1.5; num += wgt * h.depthFt; den += wgt; }
       const i = (y * W + x) * 4;
       if (Math.sqrt(near) > maxR) { img.data[i + 3] = 0; continue; }       // don't extrapolate far from real data
-      const v = Math.floor(num / den / bandFt) * bandFt;
+      const raw = num / den, v = Math.floor(raw / bandFt) * bandFt;
       const k = Math.min(DEPTH_COLORS.length - 1, Math.max(0, Math.round(((v - dmin) / (dmax - dmin || 1)) * (DEPTH_COLORS.length - 1))));
-      const hex = DEPTH_COLORS[k]; img.data[i] = parseInt(hex.slice(1, 3), 16); img.data[i + 1] = parseInt(hex.slice(3, 5), 16); img.data[i + 2] = parseInt(hex.slice(5, 7), 16); img.data[i + 3] = 190;
+      const inZone = band && raw >= band.min && raw <= band.max;
+      const rgb = inZone ? ZONE : hex(DEPTH_COLORS[k]);
+      img.data[i] = rgb[0]; img.data[i + 1] = rgb[1]; img.data[i + 2] = rgb[2]; img.data[i + 3] = !band ? 190 : inZone ? 215 : 70;
     }
     ctx.putImageData(img, 0, 0);
     return { url: c.toDataURL(), bounds: [[b.s, b.w], [b.n, b.e]], dmin, dmax };
   }
 
-  // tile prefetch for offline (USGS sources only) — service worker caches every tile request
-  async function downloadArea(map, src, onProgress) {
+  // tile prefetch for offline — the service worker caches every tile request it sees
+  const tileXY = (lat, lon, z) => [Math.floor(((lon + 180) / 360) * 2 ** z), Math.floor(((1 - Math.log(Math.tan((lat * Math.PI) / 180) + 1 / Math.cos((lat * Math.PI) / 180)) / Math.PI) / 2) * 2 ** z)];
+  async function downloadArea(map, layers, onProgress) {
     const bnd = map.getBounds(), tiles = [];
-    const t = (lat, lon, z) => [Math.floor(((lon + 180) / 360) * 2 ** z), Math.floor(((1 - Math.log(Math.tan((lat * Math.PI) / 180) + 1 / Math.cos((lat * Math.PI) / 180)) / Math.PI) / 2) * 2 ** z)];
-    for (let z = Math.max(10, map.getZoom() - 2); z <= Math.min(src.max, map.getZoom() + 3); z++) {
-      const [x0, y0] = t(bnd.getNorth(), bnd.getWest(), z), [x1, y1] = t(bnd.getSouth(), bnd.getEast(), z);
-      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) tiles.push(src.url.replace('{z}', z).replace('{x}', x).replace('{y}', y));
+    for (const { url, max, min = 10 } of layers) {
+      for (let z = Math.max(min, map.getZoom() - 2); z <= Math.min(max, map.getZoom() + 3); z++) {
+        const [x0, y0] = tileXY(bnd.getNorth(), bnd.getWest(), z), [x1, y1] = tileXY(bnd.getSouth(), bnd.getEast(), z);
+        for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) tiles.push(url.replace('{z}', z).replace('{x}', x).replace('{y}', y));
+      }
     }
     if (tiles.length > 4000) return onProgress(`Too big (${tiles.length} tiles) — zoom in`);
-    let done = 0;
-    for (let i = 0; i < tiles.length; i += 6) { await Promise.all(tiles.slice(i, i + 6).map((u) => fetch(u, { mode: 'no-cors' }).catch(() => {}))); done = Math.min(tiles.length, i + 6); onProgress(`Saving map ${done}/${tiles.length}`); }
+    for (let i = 0; i < tiles.length; i += 6) { await Promise.all(tiles.slice(i, i + 6).map((u) => fetch(u, { mode: 'no-cors' }).catch(() => {}))); onProgress(`Saving map ${Math.min(tiles.length, i + 6)}/${tiles.length}`); }
     onProgress(`Saved ${tiles.length} tiles for offline`);
   }
 
+  // position along a [lat,lon,t] track at time t (linear between points)
+  const posAt = (pts, t) => {
+    if (!pts.length) return null;
+    if (t <= pts[0][2]) return pts[0]; if (t >= pts.at(-1)[2]) return pts.at(-1);
+    const i = pts.findIndex((p) => p[2] > t), a = pts[i - 1], b = pts[i], f = (t - a[2]) / (b[2] - a[2] || 1);
+    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, t];
+  };
+  const navBtn = (name, lat, lon) => `<button class="btn sm pri" style="margin-top:8px;width:100%" data-nav="${lat},${lon}" data-name="${IL.esc(name)}">➤ Navigate here</button>`;
+
   IL.views.map = {
     async render(el) {
+      const replayId = new URLSearchParams(location.hash.split('?')[1] || '').get('replay');
       const sid = await IL.db.setting('activeSession');
       const session = sid && (await IL.db.get('sessions', sid));
+      const replay = replayId && (await IL.db.get('sessions', replayId));
       const lakes = await IL.db.all('lakes');
-      // lake picked from Explore ("Open on GPS map") wins, then the active session's lake, then home lake
+      // replay wins, then lake picked from Explore ("Open on GPS map"), then the active session's lake, then home lake
       const picked = IL.state.mapLake && lakes.find((l) => l.dow === IL.state.mapLake || l.id === IL.state.mapLake);
-      const lake = picked || (session && lakes.find((l) => l.id === session.lakeId)) || lakes.find((l) => l.primary) || lakes[0];
-      const [holes, catches, waypoints, tracks, spots] = await Promise.all(['holes', 'catches', 'waypoints', 'tracks', 'spots'].map((s) => IL.db.all(s)));
+      const lake = (replay && lakes.find((l) => l.id === replay.lakeId)) || picked || (session && lakes.find((l) => l.id === session.lakeId)) || lakes.find((l) => l.primary) || lakes[0];
+      const [holes, allCatches, waypoints, tracks, spots] = await Promise.all(['holes', 'catches', 'waypoints', 'tracks', 'spots'].map((s) => IL.db.all(s)));
       const lakeHoles = holes.filter((h) => h.lakeId === lake.id);
-      const track = tracks.find((t) => t.sessionId === sid);
+      const catches = allCatches.filter((c) => (c.lakeId || spots.find((s) => s.id === c.spotId)?.lakeId) === lake.id && c.lat && (!replay || c.sessionId === replay.id));
+      const track = tracks.find((t) => t.sessionId === (replay ? replay.id : sid));
       const truck = waypoints.find((w) => w.kind === 'truck' && w.lakeId === lake.id);
       const demo = await IL.db.setting('demo');
+      const bandKey = 'depthBand:' + lake.id;
+      let band = (await IL.db.setting(bandKey)) || null;          // {on,min,max}
+      let nav = !replay && IL.state.nav?.lakeId === lake.id ? IL.state.nav : null;
 
       el.innerHTML = `
       <div id="map" style="position:fixed;inset:0 0 70px 0;background:#0e1d2b"></div>
-      <div style="position:fixed;top:calc(10px + env(safe-area-inset-top));left:10px;right:10px;z-index:500;display:flex;gap:8px;align-items:flex-start">
-        <div class="card" style="margin:0;padding:10px 12px;flex:1;background:#152130ee">
-          <div class="row between"><b>${IL.esc(lake.name)}</b><span class="pill"><span class="dot" id="gpsDot"></span><span id="gpsTxt">GPS off</span></span></div>
+      <div style="position:fixed;top:calc(10px + env(safe-area-inset-top));left:10px;right:10px;z-index:500;display:flex;flex-direction:column;gap:8px">
+        <div class="card" style="margin:0;padding:10px 12px;background:#152130ee">
+          ${replay ? `<div class="row between"><b>▶ Replay · ${IL.esc(lake.name)}</b><a class="btn sm" href="#trips" style="text-decoration:none">✕ Exit</a></div>
+            <div class="sm muted" style="margin-top:4px">${new Date(replay.startAt).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · ${IL.fmtTime(replay.startAt)}–${IL.fmtTime(replay.endAt)} · ${catches.length} fish</div>`
+          : `<div class="row between"><b>${IL.esc(lake.name)}</b><span class="pill"><span class="dot" id="gpsDot"></span><span id="gpsTxt">GPS off</span></span></div>
           <div class="grid3 sm" style="margin-top:8px;text-align:center">
-            <div><b id="dTruck" style="font-size:17px">–</b><div class="muted">to truck</div></div>
-            <div><b id="dDepth" style="font-size:17px">–</b><div class="muted">est. depth</div></div>
+            <div id="tTruck" style="cursor:pointer"><b id="dTruck" style="font-size:17px">–</b><div class="muted">to truck${truck ? ' ›' : ''}</div></div>
+            <div><b id="dDepth" style="font-size:17px">–</b><div class="muted" id="dDepthK">est. depth</div></div>
             <div><b id="dSpeed" style="font-size:17px">–</b><div class="muted">mph</div></div>
           </div>
-          <div id="geoWarn" class="sm bad" style="margin-top:6px;display:none"></div>
+          <div id="geoWarn" class="sm bad" style="margin-top:6px;display:none"></div>`}
+        </div>
+        <div class="card" id="navCard" style="margin:0;padding:10px 12px;background:#10301fee;border-color:var(--good);display:none">
+          <div class="row" style="gap:12px">
+            <svg id="navArrow" viewBox="0 0 40 40" width="54" height="54" style="flex:none;transition:transform .4s"><circle cx="20" cy="20" r="19" fill="#0b1118" stroke="#4fd18b" stroke-width="2"/><path d="M20 5 L29 31 L20 25 L11 31 Z" fill="#4fd18b"/></svg>
+            <div style="flex:1;min-width:0"><div class="sm muted" id="navName" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
+              <div style="font-size:22px;font-weight:800" id="navDist">–</div><div class="sm" id="navHint">Waiting for GPS…</div></div>
+            <button class="btn sm" id="navX">✕</button>
+          </div>
         </div>
       </div>
-      <div style="position:fixed;right:10px;bottom:86px;z-index:500;display:flex;flex-direction:column;gap:8px">
+      <div style="position:fixed;right:10px;bottom:${replay ? 150 : 86}px;z-index:500;display:flex;flex-direction:column;gap:7px" class="mapbtns">
         <a class="btn" href="#explore" title="Explore MN lakes" style="text-decoration:none;text-align:center">MN</a>
         <button class="btn" id="bChart" title="DNR depth chart">📄</button>
+        <button class="btn" id="bSat" title="Recent satellite">🛰</button>
+        <button class="btn" id="bBand" title="Depth range">⇕</button>
         <button class="btn" id="bFollow" title="Follow me">◎</button>
         <button class="btn" id="bLayers" title="Layers">▤</button>
         <button class="btn" id="bOffline" title="Save area offline">⤓</button>
       </div>
-      <div style="position:fixed;left:10px;bottom:86px;z-index:500;display:flex;gap:8px">
+      ${replay ? `<div class="card" id="replayBar" style="position:fixed;left:10px;right:10px;bottom:80px;z-index:600;margin:0;padding:10px 12px;background:#152130f5">
+          <div class="row" style="gap:10px"><button class="btn sm pri" id="rPlay" style="width:52px">▶</button>
+            <input type="range" id="rT" min="${replay.startAt}" max="${replay.endAt || Date.now()}" step="60000" value="${replay.startAt}" style="flex:1;padding:0">
+            <b id="rLbl" style="width:58px;text-align:right">${IL.fmtTime(replay.startAt)}</b></div>
+          <div class="sm muted" id="rInfo" style="margin-top:6px"></div></div>`
+      : `<div style="position:fixed;left:10px;bottom:86px;z-index:500;display:flex;gap:8px">
         <button class="btn pri" id="bHole">+ Hole depth</button>
         <button class="btn" id="bWp">+ Waypoint</button>
-      </div>
-      <div id="sheet" class="card" style="position:fixed;left:10px;right:10px;bottom:140px;z-index:600;display:none;background:#152130f5"></div>`;
+        <button class="btn" id="bMeasure" title="Measure">📏</button>
+      </div>`}
+      <div id="sheet" class="card" style="position:fixed;left:10px;right:64px;bottom:140px;z-index:650;display:none;background:#152130f5;max-height:55vh;overflow:auto"></div>`;
 
       const map = L.map('map', { zoomControl: false, attributionControl: true }).setView([lake.lat, lake.lon], 13);
-      const bases = {}; let curBase;
+      const bases = {};
       Object.entries(TILE_SOURCES).forEach(([k, s]) => (bases[k] = L.tileLayer(s.url, { maxZoom: 19, maxNativeZoom: s.max, attribution: s.attr })));
-      if (!window.IL_BUNDLED) curBase = bases.Satellite.addTo(map); // preview sandbox can't load remote tiles
+      if (!window.IL_BUNDLED) bases.Satellite.addTo(map); // preview sandbox can't load remote tiles
+      map.createPane('imagery').style.zIndex = 250;        // recent satellite sits over the basemap, under depth + markers
 
       // --- my depth map (from holes) ---
       const overlays = {};
+      let holeImg = null;
+      const bandOn = () => (band?.on ? band : null);
       if (lakeHoles.length >= 6) {
-        const di = depthImage(lakeHoles);
-        overlays['My depth map'] = L.layerGroup([L.imageOverlay(di.url, di.bounds, { opacity: 0.85 }),
+        const di = depthImage(lakeHoles, bandOn());
+        holeImg = L.imageOverlay(di.url, di.bounds, { opacity: 0.85 });
+        overlays['My depth map'] = L.layerGroup([holeImg,
           ...lakeHoles.map((h) => L.circleMarker([h.lat, h.lon], { radius: 2.5, color: '#fff', weight: 0, fillOpacity: 0.7 }).bindTooltip(`${h.depthFt} ft · ${h.bottom || ''}`))]).addTo(map);
         IL.state.depthRange = [di.dmin, di.dmax];
-      }
+      } else IL.state.depthRange = null;
       // --- DNR contours (if fetch script produced them) ---
       const ldow = lakes.find((l) => l.id === lake.id)?.dow;
       const [dnr, outl] = await Promise.all([IL.lakes.contours(ldow), IL.lakes.outline(ldow)]);
       if (outl) overlays['Lake outline'] = IL.mapkit.outline(outl).addTo(map);
-      if (dnr) { overlays['DNR depth map'] = IL.mapkit.contours(dnr).addTo(map); }
+      let dnrLayer = null;
+      if (dnr) { dnrLayer = IL.mapkit.contours(dnr); overlays['DNR depth map'] = dnrLayer.addTo(map); if (bandOn()) dnrLayer.setBand(band); }
+      const lakeMaxDepth = Math.max(dnrLayer?.maxDepth || 0, IL.state.depthRange?.[1] || 0, lake.maxDepthFt || 0) || 30;
       // --- no-go zones (Red Lake Nation waters) ---
       const nogo = await IL.lakes.noGoZones();
       if (nogo) overlays['No-go (tribal waters)'] = L.geoJSON(nogo, { style: { color: '#ff5468', weight: 2, fillColor: '#ff5468', fillOpacity: 0.12, dashArray: '6 6' } }).addTo(map);
+      // --- public water access (DNR) ---
+      const accessLayer = L.layerGroup();
+      overlays['Public access'] = accessLayer.addTo(map);
+      IL.lakes.accessFor(lake, outl).then((pts) => (pts || []).forEach((p) =>
+        L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', html: '<div class="accpin">⚓</div>', iconSize: [28, 28], iconAnchor: [14, 14] }) })
+          .bindPopup(IL.lakes.accessHtml(p) + navBtn(p.name.replace(/ Public Water Access Site$/i, ''), p.lat, p.lon)).addTo(accessLayer)));
       // --- catches ---
-      overlays['Catches'] = L.layerGroup(catches.filter((c) => c.lakeId === lake.id && c.lat).map((c) => {
+      const catchLayer = L.layerGroup();
+      const catchMarkers = catches.map((c) => {
         const s = IL.sp(c.species);
-        return L.circleMarker([c.lat + (Math.random() - 0.5) * 0.0015, c.lon + (Math.random() - 0.5) * 0.002], { radius: 6, color: '#0b1118', weight: 1.5, fillColor: s.color, fillOpacity: 1 })
-          .bindPopup(`<b>${s.name} ${c.lengthIn}"</b><br>${IL.esc(c.lure)}<br>${IL.fmtDate(c.at)} ${IL.fmtTime(c.at)} · ${c.depthFt} ft`);
-      })).addTo(map);
+        const m = L.circleMarker([c.lat + (Math.random() - 0.5) * 0.0015, c.lon + (Math.random() - 0.5) * 0.002], { radius: 6, color: '#0b1118', weight: 1.5, fillColor: s.color, fillOpacity: 1 })
+          .bindPopup(`<b>${s.name} ${c.lengthIn}"</b><br>${IL.esc(c.lure)}<br>${IL.fmtDate(c.at)} ${IL.fmtTime(c.at)} · ${c.depthFt} ft${navBtn(`${s.name} ${c.lengthIn}"`, c.lat, c.lon)}`);
+        m.at = c.at; return m;
+      });
+      if (!replay) catchMarkers.forEach((m) => m.addTo(catchLayer));
+      overlays['Catches'] = catchLayer.addTo(map);
       // --- spots + waypoints ---
       const pin = (txt, color) => L.divIcon({ className: '', html: `<div style="background:${color};color:#04121d;font:700 11px system-ui;padding:3px 6px;border-radius:8px;white-space:nowrap;box-shadow:0 2px 6px #0008;transform:translate(-50%,-120%)">${txt}</div>` });
+      const WP = { truck: ['🛻 ', '#e8f1f8'], hazard: ['⚠ ', '#ff7a2f'], shack: ['🏠 ', '#e8f1f8'], access: ['🅿 ', '#c9a4ff'], spot: ['● ', '#e8f1f8'] };
       overlays['Spots & waypoints'] = L.layerGroup([
-        ...spots.filter((s) => s.lakeId === lake.id).map((s) => L.marker([s.lat, s.lon], { icon: pin('★ ' + IL.esc(s.name), '#f2c14e') })),
-        ...waypoints.filter((w) => w.lakeId === lake.id).map((w) => L.marker([w.lat, w.lon], { icon: pin((w.kind === 'truck' ? '🛻 ' : w.kind === 'hazard' ? '⚠ ' : '● ') + IL.esc(w.name), w.kind === 'hazard' ? '#ff7a2f' : '#e8f1f8') })),
+        ...spots.filter((s) => s.lakeId === lake.id).map((s) => L.marker([s.lat, s.lon], { icon: pin('★ ' + IL.esc(s.name), '#f2c14e') })
+          .bindPopup(`<b>★ ${IL.esc(s.name)}</b><br><span class="sm">${s.depthFt ?? '?'} ft · ${IL.esc(s.structure || '')}</span>${navBtn(s.name, s.lat, s.lon)}`)),
+        ...waypoints.filter((w) => w.lakeId === lake.id).map((w) => { const [ic, col] = WP[w.kind] || WP.spot; return L.marker([w.lat, w.lon], { icon: pin(ic + IL.esc(w.name), col) })
+          .bindPopup(`<b>${ic}${IL.esc(w.name)}</b>${navBtn(w.name, w.lat, w.lon)}<button class="btn sm" style="margin-top:6px;width:100%" data-delwp="${w.id}">Delete</button>`); }),
       ]).addTo(map);
       // --- track ---
       let trackLine = null;
-      if (track?.points.length) { trackLine = L.polyline(track.points.map((p) => [p[0], p[1]]), { color: '#ff7a2f', weight: 3, dashArray: '2 6' }); overlays['Today’s track'] = trackLine.addTo(map); }
+      if (track?.points.length) { trackLine = L.polyline(track.points.map((p) => [p[0], p[1]]), { color: '#ff7a2f', weight: 3, dashArray: '2 6' }); overlays[replay ? 'Track' : 'Today’s track'] = trackLine.addTo(map); }
       // --- scanned DNR chart laid over the map (auto-aligned by the data job, or aligned by hand) ---
       const chart = await IL.lakes.chart(lake.dow || lake.id);
       let chartLayer = null, chartKey = null, corners = null, align = null;
@@ -133,53 +194,230 @@
       }
       L.control.layers(Object.fromEntries(Object.entries(bases)), overlays, { position: 'topright', collapsed: false }).addTo(map);
       const layerCtl = IL.$('.leaflet-control-layers', el); if (layerCtl) { layerCtl.style.marginTop = '130px'; layerCtl.style.display = 'none'; }
-      L.control.scale({ imperial: true, metric: false, position: 'bottomleft' }).addTo(map);
-      const fitPts = [...lakeHoles, ...waypoints.filter((w) => w.lakeId === lake.id)].map((p) => [p.lat, p.lon]);
+      const scale = L.control.scale({ imperial: true, metric: false, position: 'bottomleft' }).addTo(map);
+      scale.getContainer().style.marginBottom = replay ? '128px' : '62px';     // clear the bottom button row
+      const fitPts = replay && track?.points.length ? track.points.map((p) => [p[0], p[1]]) : [...lakeHoles, ...waypoints.filter((w) => w.lakeId === lake.id)].map((p) => [p.lat, p.lon]);
       const sp0 = spots.find((x) => x.id === session?.spotId);
-      if (sp0) map.setView([sp0.lat + 0.004, sp0.lon + 0.012], 13); else if (fitPts.length) map.fitBounds(L.latLngBounds(fitPts), { paddingTopLeft: [10, 120], paddingBottomRight: [60, 120] });
-      if (IL.state.depthRange) {
-        const lg = L.control({ position: 'bottomleft' });
-        lg.onAdd = () => { const d = L.DomUtil.create('div'); d.style.cssText = 'background:#152130e0;border:1px solid #24364b;border-radius:10px;padding:6px 8px;font-size:11px;color:#9fb3c6;margin-bottom:64px';
-          d.innerHTML = `My depth map (ft)<div style="display:flex;margin-top:4px">${DEPTH_COLORS.map((c) => `<span style="width:16px;height:10px;background:${c}"></span>`).join('')}</div><div style="display:flex;justify-content:space-between"><span>${IL.state.depthRange[0]}</span><span>${IL.state.depthRange[1]}</span></div>`; return d; };
-        lg.addTo(map);
-      }
+      if (!replay && sp0 && sp0.lakeId === lake.id) map.setView([sp0.lat + 0.004, sp0.lon + 0.012], 13);
+      else if (fitPts.length) map.fitBounds(L.latLngBounds(fitPts), { paddingTopLeft: [10, 140], paddingBottomRight: [60, 160] });
 
-      // --- live GPS dot ---
+      // --- depth legend (holes) / zone legend ---
+      const legend = L.control({ position: 'bottomleft' }); let legendEl = null;
+      legend.onAdd = () => (legendEl = L.DomUtil.create('div', 'zlegend'));
+      const drawLegend = () => {
+        if (!legendEl) return;
+        const b = bandOn();
+        legendEl.style.display = b || IL.state.depthRange ? '' : 'none';
+        legendEl.innerHTML = b ? `<span style="display:inline-block;width:14px;height:10px;background:#4fd18b;vertical-align:middle"></span> Zone ${b.min}–${b.max} ft`
+          : IL.state.depthRange ? `My depth map (ft)<div style="display:flex;margin-top:4px">${DEPTH_COLORS.map((c) => `<span style="width:16px;height:10px;background:${c}"></span>`).join('')}</div><div style="display:flex;justify-content:space-between"><span>${IL.state.depthRange[0]}</span><span>${IL.state.depthRange[1]}</span></div>` : '';
+      };
+      legend.addTo(map); legendEl.style.marginBottom = '6px'; drawLegend();
+
+      // --- depth estimate under a point: your holes first, else nearest DNR contour ---
+      const estDepth = (lat, lon) => {
+        if (lakeHoles.length) { let num = 0, den = 0; lakeHoles.forEach((h) => { const w = 1 / ((h.lat - lat) ** 2 + ((h.lon - lon) * 0.67) ** 2 + 1e-9) ** 1.5; num += w * h.depthFt; den += w; }); return num / den; }
+        return null;
+      };
+
+      // ================= depth-range highlight =================
+      const applyBand = async () => {
+        const b = bandOn();
+        if (holeImg) holeImg.setUrl(depthImage(lakeHoles, b).url);
+        dnrLayer?.setBand(b);
+        drawLegend(); IL.$('#bBand').classList.toggle('pri', !!b);
+        await IL.db.setting(bandKey, band);
+      };
+      IL.$('#bBand').classList.toggle('pri', !!bandOn());
+      const sheet = IL.$('#sheet');
+      const openSheet = (html, onClick) => { sheet.style.display = 'block'; sheet.innerHTML = html; sheet.onclick = onClick; };
+      IL.$('#bBand').onclick = () => {
+        if (sheet.style.display === 'block' && sheet.dataset.k === 'band') { sheet.style.display = 'none'; return; }
+        sheet.dataset.k = 'band';
+        band ||= { on: true, min: Math.round(lakeMaxDepth * 0.45), max: Math.round(lakeMaxDepth * 0.75) };
+        band.on = true; applyBand();
+        const here = IL.state.lastFix && estDepth(IL.state.lastFix.lat, IL.state.lastFix.lon);
+        const draw = () => openSheet(`<h3>Depth range <span class="act" id="xs">close</span></h3>
+          <p class="sm muted" style="margin:0 0 10px">Lights up every spot between these depths — on your hole map${dnrLayer ? ' and the DNR contours' : ''}.</p>
+          <label class="f">Shallow edge</label><div class="stepper"><button data-s="min:-1">−</button><div class="val">${band.min}'</div><button data-s="min:1">+</button></div>
+          <label class="f">Deep edge</label><div class="stepper"><button data-s="max:-1">−</button><div class="val">${band.max}'</div><button data-s="max:1">+</button></div>
+          ${here ? `<button class="btn full" style="margin-top:10px" data-here="1">Match this hole: ${Math.max(0, Math.round(here) - 1)}–${Math.round(here) + 1} ft</button>` : ''}
+          <button class="btn full" style="margin-top:10px" data-off="1">Turn off</button>`, async (e) => {
+            const t = e.target.closest('button,[id]'); if (!t) return;
+            if (t.id === 'xs') { sheet.style.display = 'none'; return; }
+            if (t.dataset.off) { band.on = false; await applyBand(); sheet.style.display = 'none'; return; }
+            if (t.dataset.here) { band.min = Math.max(0, Math.round(here) - 1); band.max = Math.round(here) + 1; }
+            if (t.dataset.s) { const [k, d] = t.dataset.s.split(':'); band[k] = Math.max(0, band[k] + +d); if (band.min > band.max) band[k === 'min' ? 'max' : 'min'] = band[k]; }
+            await applyBand(); draw();
+          });
+        draw();
+      };
+
+      // ================= navigate to a point =================
+      const navLine = L.polyline([], { color: '#4fd18b', weight: 3, dashArray: '8 8', interactive: false });
+      const navDot = L.circleMarker([0, 0], { radius: 10, color: '#4fd18b', weight: 3, fillOpacity: 0.15, interactive: false });
+      let course = null, prevFix = null, arrived = false;
+      const setNav = (t) => {
+        nav = t; IL.state.nav = t; arrived = false;
+        IL.$('#navCard').style.display = t ? 'block' : 'none';
+        if (!t) { map.removeLayer(navLine); map.removeLayer(navDot); return; }
+        IL.$('#navName').textContent = '➤ ' + t.name;
+        navDot.setLatLng([t.lat, t.lon]).addTo(map); navLine.addTo(map);
+        if (IL.state.lastFix) updateNav(IL.state.lastFix); else if (replay) IL.$('#navHint').textContent = 'Live GPS is off during replay';
+        map.closePopup();
+      };
+      const updateNav = (f) => {
+        if (!nav) return;
+        const me = [f.lat, f.lon], to = [nav.lat, nav.lon], d = IL.geo.dist(me, to), brg = IL.geo.bearing(me, to);
+        navLine.setLatLngs([me, to]);
+        IL.$('#navDist').textContent = IL.geo.fmtDist(d);
+        const rel = course == null ? null : ((brg - course + 540) % 360) - 180;
+        IL.$('#navArrow').style.transform = `rotate(${rel == null ? brg : rel}deg)`;
+        IL.$('#navHint').innerHTML = d < ARRIVE_M ? '<b class="good">You’re here</b>'
+          : rel == null ? `Head <b>${compass16(brg)}</b> (${Math.round(brg)}°) · arrow is north-up until you move`
+          : Math.abs(rel) < 15 ? `Straight ahead · ${compass16(brg)}` : `Turn <b>${rel < 0 ? 'left' : 'right'}</b> ${Math.round(Math.abs(rel))}° · ${compass16(brg)}`;
+        if (d < ARRIVE_M && !arrived) { arrived = true; navigator.vibrate?.([300, 120, 300, 120, 600]); IL.toast(`Arrived · ${nav.name}`); }
+        if (d > ARRIVE_M * 2.5) arrived = false;
+      };
+      IL.$('#navX').onclick = () => setNav(null);
+      el.addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-nav]');
+        if (b) { const [lat, lon] = b.dataset.nav.split(',').map(Number); setNav({ name: b.dataset.name, lat, lon, lakeId: lake.id }); return; }
+        const del = e.target.closest('[data-delwp]');
+        if (del && IL.confirm('Delete this waypoint?')) { await IL.db.del('waypoints', del.dataset.delwp); IL.render(); }
+      });
+      if (truck && IL.$('#tTruck')) IL.$('#tTruck').onclick = () => setNav({ name: truck.name, lat: truck.lat, lon: truck.lon, lakeId: lake.id });
+      if (nav) setNav(nav);
+
+      // ================= recent satellite imagery =================
+      let imgLayer = null;
+      const img = (IL.state.imagery ||= { src: 's2', date: null, op: 0.9, on: false });
+      const showImagery = () => {
+        if (imgLayer) { map.removeLayer(imgLayer); imgLayer = null; }
+        IL.$('#bSat').classList.toggle('pri', img.on && !!img.date);
+        if (!img.on || !img.date || window.IL_BUNDLED) return;
+        const s = IL.imagery.SOURCES[img.src];
+        imgLayer = L.tileLayer(IL.imagery.url(img.src, img.date), { pane: 'imagery', maxZoom: 19, maxNativeZoom: s.max, minZoom: 3, opacity: img.op, attribution: `NASA GIBS · ${s.name} ${img.date}` }).addTo(map);
+      };
+      showImagery();
+      IL.$('#bSat').onclick = async () => {
+        if (sheet.style.display === 'block' && sheet.dataset.k === 'sat') { sheet.style.display = 'none'; return; }
+        sheet.dataset.k = 'sat';
+        const draw = async () => {
+          const s = IL.imagery.SOURCES[img.src];
+          openSheet(`<h3>Recent satellite <span class="act" id="xs">close</span></h3><p class="sm muted">Loading dates…</p>`, null);
+          const dates = await IL.imagery.dates(img.src, s.sparse ? 30 : 14);
+          if (!img.date || !dates.includes(img.date)) img.date = dates[0];
+          img.on = true; showImagery();
+          openSheet(`<h3>Recent satellite <span class="act" id="xs">close</span></h3>
+            <div class="chips" style="gap:6px">${Object.entries(IL.imagery.SOURCES).map(([k, x]) => `<button class="chip ${k === img.src ? 'on' : ''}" data-src="${k}" style="min-height:38px;padding:6px 10px">${x.name} <small class="muted">${x.res}</small></button>`).join('')}</div>
+            <div class="chips" id="imgDates" style="flex-wrap:nowrap;overflow-x:auto;gap:6px;margin-top:10px">${dates.map((d) => `<button class="chip ${d === img.date ? 'on' : ''}" data-date="${d}" style="min-height:38px;padding:6px 10px;flex:none">${new Date(d + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}<span class="cov"></span></button>`).join('')}</div>
+            <label class="f">Opacity</label><input type="range" id="imgOp" min="0.2" max="1" step="0.05" value="${img.op}" style="padding:0">
+            <p class="sm faint" style="margin:8px 0 0">${s.sparse ? '30 m passes every 2–3 days; ● = got a picture of this lake that day, ○ = no pass. Clouds look white like snow-covered ice — dark = open water.' : 'Daily, but only 250 m — good for “is the big lake locked up?”, not for spots.'} Satellite can’t tell you ice is safe.</p>
+            <button class="btn full" style="margin-top:10px" data-off="1">Hide imagery</button>`, async (e) => {
+              const t = e.target.closest('button,[id]'); if (!t) return;
+              if (t.id === 'xs') { sheet.style.display = 'none'; return; }
+              if (t.dataset.off) { img.on = false; showImagery(); sheet.style.display = 'none'; return; }
+              if (t.dataset.src) { img.src = t.dataset.src; img.date = null; return draw(); }
+              if (t.dataset.date) { img.date = t.dataset.date; IL.$$('#imgDates .chip').forEach((c) => c.classList.toggle('on', c === t)); showImagery(); }
+            });
+          IL.$('#imgOp').oninput = (e) => { img.op = +e.target.value; imgLayer?.setOpacity(img.op); };
+          // label which dates actually covered this lake (HLS only; quietly skipped if GIBS blocks pixel reads)
+          if (s.sparse && !window.IL_BUNDLED && navigator.onLine) {
+            const c = map.getCenter(), src = img.src;
+            for (const chip of IL.$$('#imgDates .chip')) {
+              if (img.src !== src || !document.body.contains(chip)) break;
+              const f = await IL.imagery.coverage(src, chip.dataset.date, c.lat, c.lng);
+              if (f != null) { chip.querySelector('.cov').textContent = f > 0.15 ? ' ●' : ' ○'; chip.style.opacity = f > 0.15 ? 1 : 0.5; }
+            }
+          }
+        };
+        draw();
+      };
+
+      // ================= measure =================
+      let measuring = false, mPts = [];
+      const mLine = L.polyline([], { color: '#f2c14e', weight: 3, interactive: false }), mDots = L.layerGroup();
+      const mClear = () => { mPts = []; mLine.setLatLngs([]); mDots.clearLayers(); mLine.unbindTooltip(); };
+      if (IL.$('#bMeasure')) IL.$('#bMeasure').onclick = () => {
+        measuring = !measuring; IL.$('#bMeasure').classList.toggle('pri', measuring); mClear();
+        if (measuring) { mLine.addTo(map); mDots.addTo(map); IL.toast('Tap two points to measure'); } else { map.removeLayer(mLine); map.removeLayer(mDots); }
+      };
+      map.on('click', (e) => {
+        if (!measuring) return;
+        if (mPts.length === 2) mClear();
+        mPts.push([e.latlng.lat, e.latlng.lng]);
+        L.circleMarker(e.latlng, { radius: 5, color: '#0b1118', weight: 2, fillColor: '#f2c14e', fillOpacity: 1, interactive: false }).addTo(mDots);
+        mLine.setLatLngs(mPts);
+        if (mPts.length === 2) {
+          const d = IL.geo.dist(mPts[0], mPts[1]), brg = IL.geo.bearing(mPts[0], mPts[1]);
+          mLine.bindTooltip(`${IL.geo.fmtDist(d)} · ${Math.round(d * 1.0936)} yd · ${compass16(brg)} ${Math.round(brg)}°`, { permanent: true, direction: 'center', className: 'mtip' }).openTooltip();
+        }
+      });
+
+      // ================= live GPS dot =================
       const me = L.circleMarker([0, 0], { radius: 8, color: '#fff', weight: 3, fillColor: '#3e9bd0', fillOpacity: 1 });
       const acc = L.circle([0, 0], { radius: 10, color: '#3e9bd0', weight: 1, fillOpacity: 0.12 });
-      let follow = true;
-      const estDepth = (lat, lon) => {
-        if (!lakeHoles.length) return null; let num = 0, den = 0;
-        lakeHoles.forEach((h) => { const w = 1 / ((h.lat - lat) ** 2 + ((h.lon - lon) * 0.67) ** 2 + 1e-9) ** 1.5; num += w * h.depthFt; den += w; });
-        return num / den;
-      };
+      let follow = !replay;
       const onFix = (f) => {
         const ll = [f.lat, f.lon];
         if (!map.hasLayer(me)) { acc.addTo(map); me.addTo(map); }
         me.setLatLng(ll); acc.setLatLng(ll).setRadius(f.acc || 10);
         if (follow) map.panTo(ll, { animate: true });
         if (trackLine && IL.gps.track) trackLine.setLatLngs(IL.gps.track.points.map((p) => [p[0], p[1]]));
+        // direction of travel: phone heading when moving, else from the last fix ≥ 6 m away
+        if (f.heading != null && !isNaN(f.heading) && (f.speed || 0) > 0.6) course = f.heading;
+        else if (prevFix && IL.geo.dist([prevFix.lat, prevFix.lon], ll) > 6) course = IL.geo.bearing([prevFix.lat, prevFix.lon], ll);
+        if (!prevFix || IL.geo.dist([prevFix.lat, prevFix.lon], ll) > 6) prevFix = f;
         IL.$('#gpsDot').className = 'dot live'; IL.$('#gpsTxt').textContent = `±${Math.round((f.acc || 0) * 3.281)} ft${f.sim ? ' · sim' : ''}`;
         if (truck) { const d = IL.geo.dist(ll, [truck.lat, truck.lon]); IL.$('#dTruck').textContent = IL.geo.fmtDist(d) + ' ' + IL.weather.compass(IL.geo.bearing(ll, [truck.lat, truck.lon])); }
-        const ed = estDepth(...ll); IL.$('#dDepth').textContent = ed ? ed.toFixed(1) + "'" : '–';
+        const ed = estDepth(...ll), b = bandOn(), inZ = ed != null && b && ed >= b.min && ed <= b.max;
+        IL.$('#dDepth').textContent = ed ? ed.toFixed(1) + "'" : '–'; IL.$('#dDepth').className = inZ ? 'good' : '';
+        IL.$('#dDepthK').textContent = inZ ? 'in your zone' : 'est. depth';
         IL.$('#dSpeed').textContent = f.speed != null ? (f.speed * 2.237).toFixed(1) : '0.0';
         const inNoGo = nogo?.features?.some((ft) => IL.geo.inFeature(f.lat, f.lon, ft));
         const w = IL.$('#geoWarn'); w.style.display = inNoGo ? 'block' : 'none'; if (inNoGo) { w.textContent = '⛔ You are inside Red Lake Nation waters — closed to non-band members'; navigator.vibrate?.([400, 200, 400]); }
         IL.state.lastFix = f;
+        updateNav(f);
       };
-      IL.onView('gps', (f) => { if (document.body.contains(IL.$('#map'))) onFix(f); });
 
-      if (demo || window.IL_BUNDLED) {
+      if (replay) {
+        // ================= trip replay =================
+        const pts = track?.points || [];
+        const t0 = replay.startAt, t1 = replay.endAt || Date.now();
+        const done = L.polyline([], { color: '#ff7a2f', weight: 4 }).addTo(map);
+        const ghost = L.circleMarker([0, 0], { radius: 9, color: '#fff', weight: 3, fillColor: '#ff7a2f', fillOpacity: 1 });
+        trackLine?.setStyle({ opacity: 0.35 });
+        let playing = null;
+        const step = (t) => {
+          IL.$('#rT').value = t; IL.$('#rLbl').textContent = IL.fmtTime(t);
+          done.setLatLngs(pts.filter((p) => p[2] <= t).map((p) => [p[0], p[1]]));
+          const p = posAt(pts, t); if (p) ghost.setLatLng([p[0], p[1]]).addTo(map);
+          catchMarkers.forEach((m) => (m.at <= t ? catchLayer.addLayer(m) : catchLayer.removeLayer(m)));
+          const n = catchMarkers.filter((m) => m.at <= t).length;
+          IL.$('#rInfo').textContent = `${IL.fmtMin(t - t0)} in · ${n} fish so far${pts.length ? '' : ' · no GPS track saved for this trip'}`;
+        };
+        IL.$('#rT').oninput = (e) => step(+e.target.value);
+        IL.$('#rPlay').onclick = () => {
+          if (playing) { clearInterval(playing); playing = null; IL.$('#rPlay').textContent = '▶'; return; }
+          let t = +IL.$('#rT').value; if (t >= t1) t = t0;
+          const dt = Math.max(60e3, (t1 - t0) / 240);            // whole trip in ~24 s
+          IL.$('#rPlay').textContent = '❚❚';
+          playing = IL.every(100, () => { t = Math.min(t1, t + dt); step(t); if (t >= t1) { clearInterval(playing); playing = null; IL.$('#rPlay').textContent = '▶'; } });
+        };
+        step(t0);
+      } else if (demo || window.IL_BUNDLED) {
+        IL.onView('gps', (f) => { if (document.body.contains(IL.$('#map'))) onFix(f); });
         // SIMULATED GPS for the demo: wander around the current spot
-        let k = 0; const c0 = spots.find((s) => s.id === session?.spotId) || lake;
+        let k = 0; const c0 = spots.find((s) => s.id === session?.spotId && s.lakeId === lake.id) || lake;
         const tick = () => { k++; IL.emit('gps', { lat: c0.lat + 0.0022 * Math.sin(k / 9), lon: c0.lon + 0.0035 * Math.cos(k / 13), acc: 4 + (k % 5), speed: 0.6, at: Date.now(), sim: true }); };
         tick(); IL.every(1500, tick);
       } else {
+        IL.onView('gps', (f) => { if (document.body.contains(IL.$('#map'))) onFix(f); });
         await IL.gps.record(sid || 'adhoc'); if (IL.gps.last) onFix(IL.gps.last);
         IL.onView('gps:error', (e) => { IL.$('#gpsTxt').textContent = e.code === 1 ? 'GPS blocked' : 'No fix'; });
       }
       map.on('dragstart', () => { follow = false; IL.$('#bFollow').style.color = ''; });
-      IL.$('#bFollow').onclick = () => { follow = true; IL.$('#bFollow').style.color = 'var(--ice)'; if (IL.state.lastFix) map.panTo([IL.state.lastFix.lat, IL.state.lastFix.lon]); };
+      IL.$('#bFollow').onclick = () => { follow = !replay; IL.$('#bFollow').style.color = 'var(--ice)'; if (IL.state.lastFix && !replay) map.panTo([IL.state.lastFix.lat, IL.state.lastFix.lon]); };
       // chart button: with an overlay → opacity / align panel; without → full-screen chart viewer
       IL.$('#bChart').onclick = () => {
         if (!chartLayer) return IL.openChart(lake.dow || lake.id, lake.name);
@@ -197,7 +435,6 @@
         IL.$('#chReset').onclick = async () => { await IL.chartAlign.reset(chartKey); IL.toast('Back to automatic placement'); IL.render(); };
         let hMove = null, hRot = null;
         const icon = (t) => L.divIcon({ className: '', html: `<div class="alh">${t}</div>`, iconSize: [44, 44], iconAnchor: [22, 22] });
-        const syncHandles = () => { hMove.setLatLng(IL.chartAlign.centre(corners)); hRot.setLatLng(IL.chartAlign.handle(corners)); };
         IL.$('#chAlign').onclick = async () => {
           if (hMove) {                                   // Done
             map.removeLayer(hMove); map.removeLayer(hRot); hMove = hRot = null; follow = true;
@@ -216,40 +453,40 @@
       IL.$('#bLayers').onclick = () => { if (layerCtl) layerCtl.style.display = layerCtl.style.display === 'none' ? 'block' : 'none'; };
       IL.$('#bOffline').onclick = () => {
         const name = Object.keys(bases).find((k) => map.hasLayer(bases[k])), src = TILE_SOURCES[name];
-        if (!src.cacheable) return IL.toast('Switch to Satellite or Topo to save offline');
+        if (!src?.cacheable) return IL.toast('Switch to Satellite or Topo to save offline');
         if (window.IL_BUNDLED) return IL.toast('Preview can’t load map tiles — works in the installed app');
-        downloadArea(map, src, (m) => IL.toast(m));
+        const jobs = [{ url: src.url, max: src.max }];
+        if (imgLayer) { const s = IL.imagery.SOURCES[img.src]; jobs.push({ url: IL.imagery.url(img.src, img.date), max: s.max, min: Math.min(9, s.max) }); }
+        downloadArea(map, jobs, (m) => IL.toast(m));
       };
 
+      if (replay) return;
       // --- bottom sheet: drop a hole with flasher depth / mark waypoint ---
-      const sheet = IL.$('#sheet');
       IL.$('#bHole').onclick = () => {
         const f = IL.state.lastFix; if (!f) return IL.toast('Waiting for GPS…');
         let d = Math.round((estDepth(f.lat, f.lon) || 12) * 2) / 2, bottom = 'mud';
-        sheet.style.display = 'block';
-        const draw = () => sheet.innerHTML = `<h3>New hole <span class="act" id="xs">close</span></h3>
+        sheet.dataset.k = 'hole';
+        const draw = () => openSheet(`<h3>New hole <span class="act" id="xs">close</span></h3>
           <div class="stepper"><button id="dm">−</button><div class="val">${d}'</div><button id="dp">+</button></div>
           <div class="chips" style="margin:10px 0">${['mud', 'sand', 'gravel', 'rock', 'weeds'].map((b) => `<button class="chip ${b === bottom ? 'on' : ''}" data-b="${b}">${b}</button>`).join('')}</div>
-          <button class="btn pri full" id="hs">Save hole @ ${f.lat.toFixed(5)}, ${f.lon.toFixed(5)}</button>`;
+          <button class="btn pri full" id="hs">Save hole @ ${f.lat.toFixed(5)}, ${f.lon.toFixed(5)}</button>`, async (e) => {
+            const t = e.target;
+            if (t.id === 'xs') sheet.style.display = 'none';
+            if (t.id === 'dm') { d = Math.max(0, d - 0.5); draw(); }
+            if (t.id === 'dp') { d += 0.5; draw(); }
+            if (t.dataset.b) { bottom = t.dataset.b; draw(); }
+            if (t.id === 'hs') { await IL.db.put('holes', { lakeId: lake.id, sessionId: sid, lat: f.lat, lon: f.lon, depthFt: d, bottom, at: Date.now() }); IL.toast(`Hole saved · ${d} ft`); IL.render(); }
+          });
         draw();
-        sheet.onclick = async (e) => {
-          const t = e.target;
-          if (t.id === 'xs') sheet.style.display = 'none';
-          if (t.id === 'dm') { d = Math.max(0, d - 0.5); draw(); }
-          if (t.id === 'dp') { d += 0.5; draw(); }
-          if (t.dataset.b) { bottom = t.dataset.b; draw(); }
-          if (t.id === 'hs') { await IL.db.put('holes', { lakeId: lake.id, sessionId: sid, lat: f.lat, lon: f.lon, depthFt: d, bottom, at: Date.now() }); IL.toast(`Hole saved · ${d} ft`); IL.render(); }
-        };
       };
       IL.$('#bWp').onclick = () => {
         const f = IL.state.lastFix; if (!f) return IL.toast('Waiting for GPS…');
-        sheet.style.display = 'block';
-        sheet.innerHTML = `<h3>Waypoint <span class="act" id="xs">close</span></h3><input id="wn" placeholder="Name (e.g. Shack, Rock pile)">
-          <div class="chips" style="margin:10px 0">${[['spot', '● Spot'], ['truck', '🛻 Truck'], ['hazard', '⚠ Hazard'], ['shack', '🏠 Shack']].map(([k, l]) => `<button class="chip" data-k="${k}">${l}</button>`).join('')}</div>`;
-        sheet.onclick = async (e) => {
-          if (e.target.id === 'xs') sheet.style.display = 'none';
-          if (e.target.dataset.k) { await IL.db.put('waypoints', { lakeId: lake.id, name: IL.$('#wn').value || e.target.textContent, kind: e.target.dataset.k, lat: f.lat, lon: f.lon, at: Date.now() }); IL.toast('Waypoint saved'); IL.render(); }
-        };
+        sheet.dataset.k = 'wp';
+        openSheet(`<h3>Waypoint <span class="act" id="xs">close</span></h3><input id="wn" placeholder="Name (e.g. Shack, Rock pile)">
+          <div class="chips" style="margin:10px 0">${[['spot', '● Spot'], ['truck', '🛻 Truck'], ['hazard', '⚠ Hazard'], ['shack', '🏠 Shack'], ['access', '🅿 Access / plowed road']].map(([k, l]) => `<button class="chip" data-k="${k}">${l}</button>`).join('')}</div>`, async (e) => {
+            if (e.target.id === 'xs') sheet.style.display = 'none';
+            if (e.target.dataset.k) { await IL.db.put('waypoints', { lakeId: lake.id, name: IL.$('#wn').value || e.target.textContent.replace(/^\S+ /, ''), kind: e.target.dataset.k, lat: f.lat, lon: f.lon, at: Date.now() }); IL.toast('Waypoint saved'); IL.render(); }
+          });
       };
       if (window.IL_BUNDLED) IL.toast('Preview: map tiles + real GPS work in the installed app');
     },
