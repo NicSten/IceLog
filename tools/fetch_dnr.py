@@ -278,7 +278,10 @@ def _head_ok(url):
 def _chart_files(mid):
     """map id → list of PDF URLs. Ids may already be full names (b0050010) or bare (b0050 → try sheets/revisions)."""
     mid = str(mid).strip().lower().replace(".pdf", "")
-    if len(mid) >= 8: return [LAKEMAP_DIR + mid + ".pdf"] if _head_ok(LAKEMAP_DIR + mid + ".pdf") else []
+    if len(mid) >= 8:
+        for cand in [mid] + [mid[:7] + str(r) for r in range(5, -1, -1) if str(r) != mid[7]]:
+            if _head_ok(LAKEMAP_DIR + cand + ".pdf"): return [LAKEMAP_DIR + cand + ".pdf"]
+        return []
     found = []
     for sheet in range(1, 5):
         hit = None
@@ -297,37 +300,36 @@ def _search(endpoint, params):
     return [x for x in (lakes or []) if isinstance(x, dict)]
 
 
-def lake_charts(chart_dows):
+KNOWN_CHARTS = {"11020300": ["b0050"]}   # Leech (DNR link b0050010.pdf) — not in the bathymetry table
+
+
+def lake_charts(chart_dows, index_by_dow=None):
+    """DOW → scanned chart PDFs via the bathymetry service's 'Mapdates' table (dowlknum, mapid, filename like '#AITK\\C1748012.TIF#')."""
     log("3c) DNR scanned depth charts…")
-    endpoint = None
-    for ep in LAKEFINDER_SEARCHES:
-        try:
-            res = _search(ep, {"county": 62})
-            if res:
-                endpoint = ep; log(f"   LakeFinder search works at {ep}; record keys: {list(res[0].keys())}"); log(f"   sample: {json.dumps(res[0])[:400]}"); break
-            log(f"   {ep}: answered but no lakes")
-        except Exception as e:
-            log(f"   {ep}: {str(e)[-80:]}")
-    if not endpoint:
-        log("   ! no LakeFinder search endpoint answered — charts can't be matched to lakes yet"); return
-    ids = {}
-    for cty in range(1, 88):
-        try:
-            for lk in _search(endpoint, {"county": cty}):
-                dow = str(lk.get("id") or lk.get("dowNumber") or lk.get("DOWNumber") or "").zfill(8)
-                m = lk.get("mapid") or lk.get("mapIds") or lk.get("mapId") or []
-                if isinstance(m, str): m = [m]
-                if dow.strip("0") and m: ids[dow] = [str(x) for x in m if x]
-        except Exception as e:
-            log(f"   ! county {cty}: {str(e)[-80:]}")
-        time.sleep(0.2)
-    log(f"   {len(ids)} lakes have a DNR chart id")
+    ids, off = {}, 0
+    try:
+        while True:
+            j = get(f"{BATHY_REST}/4/query", {"where": "1=1", "outFields": "dowlknum,mapid,filename", "resultOffset": off, "resultRecordCount": 2000, "f": "json"})
+            fs = j.get("features", [])
+            for f in fs:
+                a = f["attributes"]; dow = str(a.get("dowlknum") or "").zfill(8)
+                if index_by_dow is not None and dow in index_by_dow: index_by_dow[dow]["hasContours"] = True
+                fn = (a.get("filename") or "").strip("#").replace("\\", "/").rsplit("/", 1)[-1]
+                m = re.match(r"([A-Za-z]\d{4}\d{3})\.(tif|pdf)", fn, re.I)
+                name = m.group(1).lower() if m else ((a.get("mapid") or "").lower() or None)
+                if dow.strip("0") and name: ids.setdefault(dow, []).append(name) if name not in ids.get(dow, []) else None
+            if len(fs) < 2000 and not j.get("exceededTransferLimit"): break
+            off += len(fs)
+    except Exception as e:
+        log(f"   ! chart table query failed: {e}")
+    for d, v in KNOWN_CHARTS.items(): ids.setdefault(d, v)
+    log(f"   {len(ids)} lakes have a scanned DNR chart id")
     if not ids: return
     out = DATA / "charts"; out.mkdir(parents=True, exist_ok=True)
     urls = {}
-    for dow in chart_dows:  # resolve real PDF names for your lakes (HEAD checks); others resolved in the app from the id
+    for dow in chart_dows:
         urls[dow] = [u for mid in ids.get(dow, [])[:3] for u in _chart_files(mid)]
-        log(f"   {dow}: {len(urls[dow])} chart file(s) {[u.rsplit('/', 1)[1] for u in urls[dow]]}")
+        log(f"   {dow}: ids {ids.get(dow)} → {[u.rsplit('/', 1)[1] for u in urls[dow]] or 'no chart file found'}")
     write(DATA / "lakemaps.json", {"dir": LAKEMAP_DIR, "ids": ids, "urls": urls})
     import shutil, subprocess
     if not shutil.which("pdftoppm"): log("   skip PNG render: pdftoppm not installed"); return
@@ -459,12 +461,9 @@ def main():
 
     if a.contours:
         contours(a.lakes, by)
-        try:
-            contours_kml(a.lakes)
-        except Exception as e:
-            log(f"   ! KML fallback failed: {e}")
+        pass  # LakeFinder KML host (maps1) no longer exists — contours come from the bathymetry service only
     try:
-        lake_charts(a.lakes)
+        lake_charts(a.lakes, by)
     except Exception as e:
         log(f"   ! charts step failed: {e}")
     for d in species:

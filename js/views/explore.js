@@ -16,7 +16,7 @@
       <div style="position:fixed;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;z-index:500">
         <div class="card" style="margin:0;padding:10px;background:#152130ee">
           <div class="row"><a class="btn sm" href="#map" style="text-decoration:none">◎ My lake</a><input id="xq" placeholder="Search ${lakes.length.toLocaleString()} lakes" autocomplete="off" style="padding:9px 12px"></div>
-          <div class="chips" id="xf" style="flex-wrap:nowrap;overflow-x:auto;margin-top:8px;gap:6px">${FILTERS.map((f) => `<button class="chip ${st.filter === f ? 'on' : ''}" data-f="${f}" style="min-height:36px;padding:6px 10px;flex:none">${IL.sp(f).name}</button>`).join('')}</div>
+          <div class="chips" id="xf" style="flex-wrap:nowrap;overflow-x:auto;margin-top:8px;gap:6px"><button class="chip ${st.depth ? 'on' : ''}" data-depth="1" style="min-height:36px;padding:6px 10px;flex:none">🗺 Depth map</button>${FILTERS.map((f) => `<button class="chip ${st.filter === f ? 'on' : ''}" data-f="${f}" style="min-height:36px;padding:6px 10px;flex:none">${IL.sp(f).name}</button>`).join('')}</div>
           <div class="list" id="xres" style="max-height:40vh;overflow:auto"></div>
         </div>
       </div>
@@ -33,7 +33,8 @@
       const draw = () => {
         layer.clearLayers();
         let shown = lakes, vals = [];
-        if (st.filter) { shown = lakes.filter((l) => cpueOf(l.dow, st.filter) != null); vals = shown.map((l) => cpueOf(l.dow, st.filter)).sort((a, b) => a - b); }
+        if (st.depth) shown = shown.filter((l) => l.hasContours);
+        if (st.filter) { shown = shown.filter((l) => cpueOf(l.dow, st.filter) != null); vals = shown.map((l) => cpueOf(l.dow, st.filter)).sort((a, b) => a - b); }
         const q = (v) => (vals.length ? vals.findIndex((x) => x >= v) / vals.length : 0.5);
         shown.forEach((l) => {
           const z = map.getZoom(), r = Math.max(2, Math.min(12, Math.log10((l.acres || 100) + 1) * (z <= 6 ? 0.9 : z <= 8 ? 1.5 : 2.4)));
@@ -43,7 +44,7 @@
         });
         IL.$('#xleg').innerHTML = st.filter
           ? `<span style="color:#4fd18b">●</span> top 25% &nbsp;<span style="color:#f2c14e">●</span> mid &nbsp;<span style="color:#ff9f5a">●</span> low — ${IL.sp(st.filter).name} per net · ${shown.length} lakes`
-          : `${lakes.length.toLocaleString()} lakes · species: ${IL.esc(IL.lakes.speciesSource)}`;
+          : `${shown.length.toLocaleString()} lakes${st.depth ? ' with DNR depth maps' : ''} · species: ${IL.esc(IL.lakes.speciesSource)}`;
       };
 
       // ---- selected lake: hide the other dots, outline it, dim everything else, draw DNR depth contours ----
@@ -113,7 +114,9 @@
         IL.lakes.chart(l.dow).then((c) => { const b = IL.$('#xchart'); if (b && !c.pngs.length && !c.pdfs.length && !window.IL_BUNDLED) { b.textContent = 'No scanned DNR chart for this lake'; b.disabled = true; b.style.opacity = .5; } else if (b && c.pngs.length) b.textContent = '📄 DNR depth chart · offline'; });
       };
 
-      IL.$('#xf').onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; st.filter = st.filter === b.dataset.f ? null : b.dataset.f; IL.$$('#xf .chip').forEach((c) => c.classList.toggle('on', c.dataset.f === st.filter)); draw(); };
+      IL.$('#xf').onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return;
+        if (b.dataset.depth) { st.depth = !st.depth; b.classList.toggle('on', st.depth); return draw(); }
+        st.filter = st.filter === b.dataset.f ? null : b.dataset.f; IL.$$('#xf .chip[data-f]').forEach((c) => c.classList.toggle('on', c.dataset.f === st.filter)); draw(); };
       IL.$('#xq').oninput = (e) => { IL.$('#xres').innerHTML = IL.lakes.search(e.target.value).slice(0, 8).map((l) => `<div class="it" data-dow="${l.dow}" style="cursor:pointer"><div class="main"><b>${IL.esc(l.name)}</b><span>${IL.esc(l.county || '')}</span></div></div>`).join(''); };
       IL.$('#xres').onclick = (e) => { const it = e.target.closest('[data-dow]'); if (!it) return; IL.$('#xres').innerHTML = ''; IL.$('#xq').value = ''; const l = lakes.find((x) => x.dow === it.dataset.dow); if (l) open(l); };
       map.on('zoomend', () => { if (!sel) draw(); });
