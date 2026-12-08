@@ -69,9 +69,10 @@ jobs:
           git add data
           if git diff --cached --quiet; then echo "No data changes"; exit 0; fi
           git commit -q -m "DNR data refresh $(date -u +%Y-%m-%d)"
-          # only data/ is touched here, so rebasing onto newer app commits can't conflict; retry if main moves again
+          # rebase onto whatever landed meanwhile; if both touched the same data file, this run's fresh copy wins (-X theirs)
           for i in 1 2 3 4 5; do
-            git pull --rebase -q origin main && git push -q origin HEAD:main && exit 0
+            git fetch -q origin main && git rebase -q -X theirs origin/main && git push -q origin HEAD:main && exit 0
+            git rebase --abort 2>/dev/null || true
             echo "push attempt $i failed, retrying"; sleep $((i * 10))
           done
           exit 1
