@@ -1,4 +1,4 @@
-IceLog DNR fetch — 2026-12-08 06:27 UTC
+IceLog DNR fetch — 2026-12-08 07:33 UTC
 1) Lake index (DNR fisheries-surveyed lakes)…
    fields: objectid, dnr_hydro_id, fw_id, dowlknum, pw_basin_name, pw_parent_name, pw_sub_name, sub_flag, wb_class, lake_class, acres, shore_mi, center_utm_x, center_utm_y, cty_name, dnr_region, fsh_office, outside_mn, delineated_by, delineation_date, delineation_src, delineation_notes, approved_by, approval_date, approval_notes
    4383 lakes
@@ -29,19 +29,28 @@ IceLog DNR fetch — 2026-12-08 06:27 UTC
   wrote data/lakes/82016700.outline.json (10 KB)
   wrote data/lakes/62007300.contours.json (11 KB)
   wrote data/lakes/62007300.outline.json (2 KB)
-3d) Contour fallback via LakeFinder KML…
-   ! 04003501: mode=nquery&lake=04003501 → <urlopen error [Errno -2] Name or service not known>
-   ! 39000200: mode=nquery&lake=39000200 → <urlopen error [Errno -2] Name or service not known>
-   ! 11020300: mode=nquery&lake=11020300 → <urlopen error [Errno -2] Name or service not known>
-   ! 69037800: mode=nquery&lake=69037800 → <urlopen error [Errno -2] Name or service not known>
 3c) DNR scanned depth charts…
-   https://maps1.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi: finder_json.cgi?county=62 → <urlopen error [Errno -2] Name or service not known>
-   https://maps2.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi: finder_json.cgi?county=62 → <urlopen error [Errno -2] Name or service not known>
-   https://maps.dnr.state.mn.us/cgi-bin/lakefinder/lakefinder_json.cgi: .us/cgi-bin/lakefinder/lakefinder_json.cgi?county=62 → HTTP Error 404: Not Found
-   https://maps1.dnr.state.mn.us/cgi-bin/lakefinder/lakefinder_json.cgi: finder_json.cgi?county=62 → <urlopen error [Errno -2] Name or service not known>
-   https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi: nr.state.mn.us/cgi-bin/lakefinder_json.cgi?county=62 → HTTP Error 404: Not Found
-   ! no LakeFinder search endpoint answered — charts can't be matched to lakes yet
-  wrote data/lakes-index.json (549 KB)
+   1669 lakes have a scanned DNR chart id
+   04003501: ids None → no chart file found
+   48000200: ids ['b0212010'] → ['b0212010.pdf']
+   39000200: ids None → no chart file found
+   11020300: ids ['b0050'] → ['b0050011.pdf', 'b0050020.pdf', 'b0050030.pdf', 'b0050040.pdf']
+   11014700: ids ['b0010'] → ['b0010010.pdf']
+   69037800: ids None → no chart file found
+   04003000: ids ['b0041010'] → ['b0041010.pdf']
+   82016700: ids ['b0469011'] → ['b0469011.pdf']
+   62007300: ids None → no chart file found
+  wrote data/lakemaps.json (39 KB)
+   chart 48000200-0 → 48000200-0.png 579 KB
+   chart 11020300-0 → 11020300-0.png 787 KB
+   chart 11020300-1 → 11020300-1.png 196 KB
+   chart 11020300-2 → 11020300-2.png 382 KB
+   chart 11020300-3 → 11020300-3.png 257 KB
+   chart 11014700-0 → 11014700-0.png 1135 KB
+   chart 04003000-0 → 04003000-0.png 997 KB
+   chart 82016700-0 → 82016700-0.png 856 KB
+  wrote data/charts/index.json (0 KB)
+  wrote data/lakes-index.json (550 KB)
   wrote data/lakes-species.json (521 KB)
 4) State record fish…
    certified: ok
@@ -71,4 +80,4 @@ IceLog DNR fetch — 2026-12-08 06:27 UTC
    4250/4374 (failures so far: 589)
   wrote data/lakes-index.json (615 KB)
   wrote data/lakes-species.json (521 KB)
-Done in 48.2 min.
+Done in 32.5 min.
