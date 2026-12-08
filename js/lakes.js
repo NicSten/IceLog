@@ -44,7 +44,39 @@
       IL.lakes.records = j || IL.RECORDS_SEED || []; IL.lakes.recordsSource = j ? 'DNR' : 'built-in';
       return IL.lakes.records;
     },
-    async contours(dow) { return window.IL_BUNDLED ? null : cacheJSON(`data/lakes/${dow}.contours.json`); },
+    // DNR depth contours + lake outline for ANY lake: bundled file → live DNR map service → cached on the phone for offline
+    async contours(dow) { return dow ? IL.lakes.geo(dow, 'contours') : null; },
+    async outline(dow) { return dow ? IL.lakes.geo(dow, 'outline') : null; },
+    async geo(dow, kind) {
+      const key = `${kind}:${dow}`;
+      const hit = await IL.db.get('geo', key);
+      if (hit) return hit.data;                                   // cached (incl. "none" = DNR has no map)
+      if (window.IL_BUNDLED) return null;
+      let data = await cacheJSON(`data/lakes/${dow}.${kind}.json`);
+      if (!data && navigator.onLine) data = await IL.lakes.dnrQuery(dow, kind);
+      if (data !== undefined) await IL.db.put('geo', { key, data, at: Date.now() });
+      return data;
+    },
+    // returns GeoJSON, null if DNR has no data for the lake, undefined if the request failed (retry later)
+    async dnrQuery(dow, kind) {
+      const AGS = 'https://enterprise.gisdata.mn.gov/aghost/rest/services/us_mn_state_dnr';
+      const q = async (url, params) => { const r = await fetch(url + '?' + new URLSearchParams({ outSR: 4326, f: 'geojson', ...params })); if (!r.ok) throw r.status; return r.json(); };
+      try {
+        if (kind === 'contours') {
+          const feats = [];
+          for (let off = 0; off < 20000; off += 2000) {
+            const j = await q(`${AGS}/water_lake_bathymetry/MapServer/0/query`, { where: `dowlknum='${dow}'`, outFields: 'abs_depth', maxAllowableOffset: 0.00002, resultOffset: off, resultRecordCount: 2000 });
+            const fs = j.features || []; fs.forEach((f) => (f.properties = { depth: Math.abs(f.properties.abs_depth ?? 0) })); feats.push(...fs);
+            if (fs.length < 2000) break;
+          }
+          return feats.length ? { type: 'FeatureCollection', features: feats } : null;
+        }
+        // outline: bathymetry outline (has islands) → fallback to the fisheries lake polygon
+        let j = await q(`${AGS}/water_lake_bathymetry/MapServer/1/query`, { where: `dowlknum='${dow}'`, outFields: 'island', maxAllowableOffset: 0.00003 });
+        if (!j.features?.length) j = await q(`${AGS}/env_lakes_surveyed_by_mndnr/MapServer/0/query`, { where: `dowlknum='${dow}'`, outFields: 'dowlknum', maxAllowableOffset: 0.00003 });
+        return j.features?.length ? j : null;
+      } catch (e) { return undefined; }
+    },
     async noGoZones() { return window.IL_BUNDLED ? null : cacheJSON('data/boundaries/red-lake-nation.json'); },
   };
 

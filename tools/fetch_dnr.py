@@ -41,8 +41,7 @@ RECORD_PAGES = {
     "historical": "https://www.dnr.state.mn.us/fishing/non-certified-weight.html",
     "catch-release": "https://www.dnr.state.mn.us/fishing/catch-and-release.html",
 }
-# Upper Red, Mille Lacs, Lake of the Woods, Leech, Winnibigoshish, Vermilion, Cass, White Bear
-DEFAULT_LAKES = ["04003501", "48000200", "39000200", "11020300", "11014700", "69037800", "04003000", "82016700"]
+DEFAULT_LAKES = ["04003501", "48000200", "39000200", "11020300", "11014700", "69037800", "04003000", "82016700", "62007300"]  # + Snail (Ramsey)
 
 SPECIES = {"WAE": "Walleye", "YEP": "Yellow perch", "NOP": "Northern pike", "BLC": "Black crappie", "BLG": "Bluegill", "TLC": "Tullibee (cisco)",
            "WTS": "White sucker", "SMB": "Smallmouth bass", "LMB": "Largemouth bass", "BUB": "Burbot (eelpout)", "MUE": "Muskellunge", "LKT": "Lake trout",
@@ -123,17 +122,25 @@ def lake_index():
 # ---------------------------------------------------------------- 2. LakeFinder survey detail
 def lake_detail(dow, base, full=True):
     try:
+        return _lake_detail(dow, base, full)
+    except Exception as e:
+        return None, f"parse error: {e}"
+
+
+def _lake_detail(dow, base, full=True):
+    try:
         j = get(LAKEFINDER.format(dow=dow), timeout=45)
     except Exception as e:
         return None, str(e)
     res = j.get("result", j) if isinstance(j, dict) else {}
-    surveys = sorted(res.get("surveys", []) or [], key=lambda s: s.get("surveyDate", ""), reverse=True)
+    surveys = sorted([x for x in (res.get("surveys") or []) if isinstance(x, dict)], key=lambda s: s.get("surveyDate") or "", reverse=True)
     s0 = surveys[0] if surveys else {}
     best = {}
     for c in s0.get("fishCatchSummaries", []) or []:
         code = c.get("species")
-        if not code: continue
         gear = (c.get("gear") or "").lower()
+        if not code or "seining" in gear or "electrofish" in gear and code not in SPECIES: continue
+        if code not in SPECIES: continue  # minnows/forage (RVS, SPO, EMS…) — not useful for anglers
         row = {"code": code, "name": SPECIES.get(code, code), "gear": c.get("gear"), "cpue": c.get("CPUE"),
                "avgWtLb": c.get("averageWeight"), "normal": c.get("quartileCount"), "total": c.get("totalCatch")}
         prefer = ("gill" in gear) if code in ("WAE", "YEP", "NOP", "TLC", "SAR", "MUE", "BUB") else ("trap" in gear)
@@ -159,8 +166,8 @@ def contours_rest(dows, index_by_dow):
         cl = next(l for l in layers if "contour" in l["name"].lower())
         ol = next((l for l in layers if "outline" in l["name"].lower()), None)
         fields = [f["name"] for f in get(f"{BATHY_REST}/{cl['id']}", {"f": "json"}).get("fields", [])]
-        dowf = next(f for f in fields if f.lower() in ("dowlknum", "dow", "dow_num", "dow_nbr", "lake_id", "dowlknum_text"))
-        depf = next(f for f in fields if f.lower() in ("depth", "abs_depth", "contour", "depth_ft", "elev"))
+        dowf = next(f for f in fields if f.lower() in ("dowlknum", "dow", "dow_num", "dow_nbr", "lake_id"))
+        depf = next(f for f in fields if f.lower() in ("abs_depth", "depth", "contour", "depth_ft"))
         log(f"   layer '{cl['name']}' fields: dow={dowf} depth={depf}")
         if ol:  # which lakes have a depth map at all → hasContours flag for the explorer
             ofields = [f["name"] for f in get(f"{BATHY_REST}/{ol['id']}", {"f": "json"}).get("fields", [])]
@@ -187,6 +194,9 @@ def contours_rest(dows, index_by_dow):
                 v = f["properties"].pop(depf, None); f["properties"] = {"depth": abs(num(v) or 0)}
             write(DATA / "lakes" / f"{dow}.contours.json", {"type": "FeatureCollection", "features": feats})
             if dow in index_by_dow: index_by_dow[dow]["hasContours"] = True
+            if ol:
+                o = get(f"{BATHY_REST}/{ol['id']}/query", {"where": f"{dowf}='{dow}'", "outFields": "island", "outSR": 4326, "maxAllowableOffset": 0.00003, "f": "geojson"})
+                if o.get("features"): write(DATA / "lakes" / f"{dow}.outline.json", o)
         return True
     except Exception as e:
         log(f"   ! map service contours failed ({e}) — trying the bulk download")
@@ -348,8 +358,12 @@ def main():
     records()
     red_lake_boundary()
     log(f"Done in {(time.time()-t0)/60:.1f} min.")
-    (DATA / "fetch-log.txt").write_text("\n".join(LOG) + "\n")
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        main()
+    except Exception as e:
+        import traceback; log("CRASH: " + traceback.format_exc()); raise
+    finally:
+        DATA.mkdir(exist_ok=True); (DATA / "fetch-log.txt").write_text("\n".join(LOG) + "\n")

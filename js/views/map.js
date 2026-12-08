@@ -95,9 +95,10 @@
         IL.state.depthRange = [di.dmin, di.dmax];
       }
       // --- DNR contours (if fetch script produced them) ---
-      const dnr = await IL.lakes.contours(lakes.find((l) => l.id === lake.id)?.dow);
-      if (dnr) overlays['DNR contours'] = L.geoJSON(dnr, { style: (f) => ({ color: '#7cc8f0', weight: f.properties.depth % 10 === 0 ? 1.6 : 0.7, opacity: 0.8 }),
-        onEachFeature: (f, l) => l.bindTooltip(`${Math.abs(f.properties.depth)} ft`, { sticky: true }) }).addTo(map);
+      const ldow = lakes.find((l) => l.id === lake.id)?.dow;
+      const [dnr, outl] = await Promise.all([IL.lakes.contours(ldow), IL.lakes.outline(ldow)]);
+      if (outl) overlays['Lake outline'] = IL.mapkit.outline(outl).addTo(map);
+      if (dnr) { overlays['DNR depth map'] = IL.mapkit.contours(dnr).addTo(map); }
       // --- no-go zones (Red Lake Nation waters) ---
       const nogo = await IL.lakes.noGoZones();
       if (nogo) overlays['No-go (tribal waters)'] = L.geoJSON(nogo, { style: { color: '#ff5468', weight: 2, fillColor: '#ff5468', fillOpacity: 0.12, dashArray: '6 6' } }).addTo(map);

@@ -21,7 +21,7 @@
         </div>
       </div>
       <div id="xleg" style="position:fixed;left:8px;bottom:80px;z-index:500" class="pill"></div>
-      <div id="xsheet" class="card" style="position:fixed;left:8px;right:8px;bottom:78px;z-index:600;display:none;max-height:62vh;overflow:auto;background:#152130f8"></div>`;
+      <div id="xsheet" class="card xsheet" style="display:none"></div>`;
 
       const map = L.map('xmap', { zoomControl: false, preferCanvas: true }).setView([46.4, -94.3], 6);
       if (!window.IL_BUNDLED) L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 16, maxZoom: 18, attribution: 'USGS The National Map' }).addTo(map);
@@ -36,7 +36,7 @@
         if (st.filter) { shown = lakes.filter((l) => cpueOf(l.dow, st.filter) != null); vals = shown.map((l) => cpueOf(l.dow, st.filter)).sort((a, b) => a - b); }
         const q = (v) => (vals.length ? vals.findIndex((x) => x >= v) / vals.length : 0.5);
         shown.forEach((l) => {
-          const r = Math.max(3, Math.min(11, Math.log10((l.acres || 100) + 1) * 2.2));
+          const z = map.getZoom(), r = Math.max(2, Math.min(12, Math.log10((l.acres || 100) + 1) * (z <= 6 ? 0.9 : z <= 8 ? 1.5 : 2.4)));
           const c = st.filter ? cpueOf(l.dow, st.filter) : null, k = c != null ? q(c) : null;
           const color = st.filter ? (k > 0.75 ? '#4fd18b' : k > 0.4 ? '#f2c14e' : '#ff9f5a') : sp[l.dow] ? '#7cc8f0' : '#6c8299';
           L.circleMarker([l.lat, l.lon], { radius: r, color: '#0b1118', weight: 1, fillColor: color, fillOpacity: 0.9 }).on('click', () => open(l)).bindTooltip(l.name).addTo(layer);
@@ -46,8 +46,19 @@
           : `${lakes.length.toLocaleString()} lakes · species: ${IL.esc(IL.lakes.speciesSource)}`;
       };
 
+      // ---- selected lake: hide the other dots, outline it, dim everything else, draw DNR depth contours ----
+      let sel = null, before = null;
+      const clearSel = () => {
+        if (sel) { map.removeLayer(sel.group); if (sel.legend) map.removeControl(sel.legend); sel = null; }
+        if (!map.hasLayer(layer)) layer.addTo(map);
+        IL.$('#xleg').style.display = '';
+      };
       const open = async (l) => {
-        map.setView([l.lat, l.lon], Math.max(map.getZoom(), 10));
+        if (!sel) before = { c: map.getCenter(), z: map.getZoom() };
+        clearSel(); map.removeLayer(layer); IL.$('#xleg').style.display = 'none';
+        const group = L.layerGroup().addTo(map); sel = { group, dow: l.dow }; st.open = l.dow;
+        const ring = L.circleMarker([l.lat, l.lon], { radius: 14, color: '#e8f1f8', weight: 3, fill: false }).addTo(group);
+        map.setView([l.lat, l.lon], l.acres > 20000 ? 10 : l.acres > 2000 ? 12 : 14);
         const e = sp[l.dow], info = await IL.lakes.info(l.dow);
         const rows = (e?.s || []).filter((r) => IL.DNR_NAMES[r[0]] || IL.DNR_CODES[r[0]]);
         const maxC = Math.max(1, ...rows.map((r) => r[1] || 0));
@@ -57,12 +68,14 @@
         const spHere = [...new Set(rows.map((r) => IL.DNR_CODES[r[0]]).filter(Boolean))];
         const stateRecs = spHere.flatMap((s) => recs.filter((r) => REC_KEYS[s]?.test(r.fish) && !/ x |saugeye|hybrid|tiger/i.test(r.fish) && r.category !== 'catch-release').slice(0, 1).map((r) => ({ ...r, s })));
         const fmtRec = (r) => `${r.lbs != null ? `${r.lbs} lb ${r.oz || 0} oz` : `${r.inches}"`}`;
-        const sheet = IL.$('#xsheet'); sheet.style.display = 'block';
+        const sheet = IL.$('#xsheet'); sheet.style.display = 'block'; sheet.classList.remove('full');
         sheet.innerHTML = `
+          <div class="grab" id="xgrab"></div>
           <div class="row between"><div><h2 style="font-size:20px">${IL.esc(l.name)}</h2><div class="sm muted">${IL.esc(l.county || '')} County · DOW ${l.dow}</div></div><button class="btn sm" id="xclose">✕</button></div>
+          <div class="sm" id="xdepth" style="margin-top:8px;color:var(--ice)">Loading DNR depth map…</div>
           <div class="grid3" style="margin-top:10px;text-align:center">
             <div class="stat"><div class="v" style="font-size:20px">${l.acres ? Math.round(l.acres).toLocaleString() : info?.acres ? Math.round(info.acres).toLocaleString() : '–'}</div><div class="k">acres</div></div>
-            <div class="stat"><div class="v" style="font-size:20px">${l.maxDepthFt ?? info?.maxDepthFt ?? '–'}<small>ft</small></div><div class="k">max depth</div></div>
+            <div class="stat"><div class="v" style="font-size:20px" id="xmax">${l.maxDepthFt ?? info?.maxDepthFt ?? '–'}<small>ft</small></div><div class="k">max depth</div></div>
             <div class="stat"><div class="v" style="font-size:20px">${e?.d ? new Date(e.d).getFullYear() : '–'}</div><div class="k">DNR survey</div></div>
           </div>
           ${here.length ? `<div class="card" style="background:#f2c14e14;border-color:var(--warn);margin:10px 0 0">${here.map((r) => `🏆 <b>State record ${IL.esc(r.fish)}</b> came from here — ${fmtRec(r)}${r.date ? ', ' + IL.esc(r.date) : ''}${/^(12|[123])\//.test(r.date || '') ? ' ❄ through the ice' : ''}`).join('<br>')}</div>` : ''}
@@ -79,7 +92,19 @@
           ${stateRecs.length ? `<h3 style="margin-top:14px">MN records for fish here</h3><div class="list">${stateRecs.map((r) => `<div class="it">${IL.spIcon(r.s)}<div class="main"><b>${fmtRec(r)}${r.verify ? ' *' : ''}</b><span>${IL.esc(r.fish)} · ${IL.esc(r.place || '')}${r.date ? ', ' + IL.esc(r.date) : ''}</span></div></div>`).join('')}</div>` : ''}
           <div class="grid2" style="margin-top:12px"><button class="btn pri" id="xplan">Plan a trip here</button><button class="btn" id="xinfo">Lake details</button></div>
           <a class="sm ice" style="display:block;margin-top:10px" href="https://www.dnr.state.mn.us/lakefind/lake.html?id=${l.dow}" target="_blank" rel="noopener">Open in DNR LakeFinder ↗</a>`;
-        IL.$('#xclose').onclick = () => (sheet.style.display = 'none');
+        IL.$('#xclose').onclick = () => { sheet.style.display = 'none'; st.open = null; clearSel(); if (before) map.setView(before.c, before.z); };
+        IL.$('#xgrab').onclick = () => sheet.classList.toggle('full');
+
+        const [outline, contours] = await Promise.all([IL.lakes.outline(l.dow), IL.lakes.contours(l.dow)]);
+        if (sel?.group !== group) return;                       // user already picked another lake
+        if (outline) { group.removeLayer(ring); IL.mapkit.mask(outline).addTo(group); IL.mapkit.outline(outline).addTo(group); }
+        let cl = null;
+        if (contours) { cl = IL.mapkit.contours(contours).addTo(group); sel.legend = IL.mapkit.legend(cl.maxDepth).addTo(map); if (!(l.maxDepthFt ?? info?.maxDepthFt)) IL.$('#xmax').innerHTML = `${cl.maxDepth}+<small>ft</small>`; }
+        const b = outline ? L.geoJSON(outline).getBounds() : cl?.bounds;
+        if (b?.isValid()) map.fitBounds(b, { paddingTopLeft: [12, 150], paddingBottomRight: [12, sheet.offsetHeight + 16] });
+        IL.$('#xdepth').innerHTML = contours ? `🗺 DNR depth map · contours to ${cl.maxDepth} ft · saved for offline`
+          : contours === null ? `No DNR depth map for this lake${l.dow === '04003501' ? ' (Upper Red was never mapped by DNR)' : ''} — drill holes + log depth to build your own on the Map tab.`
+          : window.IL_BUNDLED ? 'Depth maps load from the DNR in the installed app (preview is offline).' : `Couldn't reach the DNR map service — open this lake again with signal.`;
         const ensure = async () => { if (!(await IL.db.get('lakes', l.dow)) && !(await IL.db.all('lakes')).some((x) => x.dow === l.dow)) await IL.db.put('lakes', { id: l.dow, dow: l.dow, name: l.name, county: l.county, lat: l.lat, lon: l.lon }); return (await IL.db.all('lakes')).find((x) => x.dow === l.dow); };
         IL.$('#xplan').onclick = async () => { const rec = await ensure(); IL.state.plan = { lakeId: rec.id, species: spHere[0] && ['walleye', 'perch', 'crappie', 'sunfish', 'pike', 'eelpout'].includes(spHere[0]) ? spHere[0] : 'walleye' }; IL.go('plan'); };
         IL.$('#xinfo').onclick = () => { IL.state.lakeDow = l.dow; IL.go('lake'); };
@@ -88,7 +113,9 @@
       IL.$('#xf').onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; st.filter = st.filter === b.dataset.f ? null : b.dataset.f; IL.$$('#xf .chip').forEach((c) => c.classList.toggle('on', c.dataset.f === st.filter)); draw(); };
       IL.$('#xq').oninput = (e) => { IL.$('#xres').innerHTML = IL.lakes.search(e.target.value).slice(0, 8).map((l) => `<div class="it" data-dow="${l.dow}" style="cursor:pointer"><div class="main"><b>${IL.esc(l.name)}</b><span>${IL.esc(l.county || '')}</span></div></div>`).join(''); };
       IL.$('#xres').onclick = (e) => { const it = e.target.closest('[data-dow]'); if (!it) return; IL.$('#xres').innerHTML = ''; IL.$('#xq').value = ''; const l = lakes.find((x) => x.dow === it.dataset.dow); if (l) open(l); };
+      map.on('zoomend', () => { if (!sel) draw(); });
       draw();
+      if (!IL.state.exploreOpen && st.open) IL.state.exploreOpen = st.open;
       if (IL.state.exploreOpen) { const l = lakes.find((x) => x.dow === IL.state.exploreOpen); IL.state.exploreOpen = null; if (l) open(l); }
       if (window.IL_BUNDLED) IL.toast('Preview: 6 built-in lakes — the DNR run adds ~4,500');
     },

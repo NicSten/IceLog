@@ -143,3 +143,10 @@ a.card:active,.btn:active,.chip:active{transform:scale(.98)}
 .ring.big{width:64px;height:64px;font-size:24px;border-width:4px}
 a.btn,a.btn:visited{color:var(--ink);white-space:nowrap}
 a.btn.pri{color:#04121d}
+
+/* explore sheet + depth labels */
+.xsheet{position:fixed;left:8px;right:8px;bottom:78px;z-index:600;max-height:36vh;overflow:auto;background:#152130f8;margin:0;transition:max-height .2s}
+.xsheet.full{max-height:72vh}
+.grab{width:44px;height:5px;border-radius:3px;background:var(--ink3);margin:-4px auto 8px;cursor:pointer;padding:6px 0;background-clip:content-box}
+.dlabel{display:inline-block;transform:translate(-50%,-50%);font:700 10px system-ui;color:#04121d;background:#d6f1ffd9;border-radius:6px;padding:0 4px}
+.maplegend{background:#152130e0;border:1px solid #24364b;border-radius:10px;padding:6px 8px;font-size:11px;color:#9fb3c6;width:130px;margin-top:150px!important}

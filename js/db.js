@@ -1,7 +1,7 @@
 /* IceLog data layer: IndexedDB with an in-memory fallback (private tabs / sandboxed previews) */
 (function (IL) {
-  const NAME = 'icelog', VERSION = 3;
-  const STORES = ['lakes', 'spots', 'sessions', 'tipups', 'events', 'catches', 'ice', 'weatherCache', 'gear', 'regs', 'settings', 'photos', 'holes', 'tracks', 'waypoints', 'lakeInfo', 'plans'];
+  const NAME = 'icelog', VERSION = 4;
+  const STORES = ['lakes', 'spots', 'sessions', 'tipups', 'events', 'catches', 'ice', 'weatherCache', 'gear', 'regs', 'settings', 'photos', 'holes', 'tracks', 'waypoints', 'lakeInfo', 'plans', 'geo'];
   let idb = null;
   const mem = Object.fromEntries(STORES.map((s) => [s, new Map()]));
 
@@ -17,7 +17,7 @@
           const d = r.result;
           STORES.forEach((s) => {
             if (d.objectStoreNames.contains(s)) return;
-            const os = d.createObjectStore(s, { keyPath: ['settings', 'weatherCache'].includes(s) ? 'key' : s === 'lakeInfo' ? 'dow' : 'id' });
+            const os = d.createObjectStore(s, { keyPath: ['settings', 'weatherCache', 'geo'].includes(s) ? 'key' : s === 'lakeInfo' ? 'dow' : 'id' });
             if (['spots', 'ice', 'holes', 'waypoints'].includes(s)) os.createIndex('lakeId', 'lakeId');
             if (['tipups', 'events', 'catches', 'tracks'].includes(s)) os.createIndex('sessionId', 'sessionId');
           });
