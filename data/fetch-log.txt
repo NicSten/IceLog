@@ -1,0 +1,33 @@
+IceLog DNR fetch — 2026-12-08 02:01 UTC
+1) Lake index (DNR fisheries-surveyed lakes)…
+   fields: objectid, dnr_hydro_id, fw_id, dowlknum, pw_basin_name, pw_parent_name, pw_sub_name, sub_flag, wb_class, lake_class, acres, shore_mi, center_utm_x, center_utm_y, cty_name, dnr_region, fsh_office, outside_mn, delineated_by, delineation_date, delineation_src, delineation_notes, approved_by, approval_date, approval_notes
+   4383 lakes
+2) Survey detail for 8 lake(s)…
+   ! 04003501: https://maps2.dnr.state.mn.us/cgi-bin/lakefinder/detail.cgi?type=lake_survey&id=04003501 → <urlopen error [Errno -2] Name or service not known>
+   ! 48000200: https://maps2.dnr.state.mn.us/cgi-bin/lakefinder/detail.cgi?type=lake_survey&id=48000200 → <urlopen error [Errno -2] Name or service not known>
+   ! 39000200: https://maps2.dnr.state.mn.us/cgi-bin/lakefinder/detail.cgi?type=lake_survey&id=39000200 → <urlopen error [Errno -2] Name or service not known>
+   ! 11020300: https://maps2.dnr.state.mn.us/cgi-bin/lakefinder/detail.cgi?type=lake_survey&id=11020300 → <urlopen error [Errno -2] Name or service not known>
+   ! 11014700: https://maps2.dnr.state.mn.us/cgi-bin/lakefinder/detail.cgi?type=lake_survey&id=11014700 → <urlopen error [Errno -2] Name or service not known>
+   ! 69037800: https://maps2.dnr.state.mn.us/cgi-bin/lakefinder/detail.cgi?type=lake_survey&id=69037800 → <urlopen error [Errno -2] Name or service not known>
+   ! 04003000: https://maps2.dnr.state.mn.us/cgi-bin/lakefinder/detail.cgi?type=lake_survey&id=04003000 → <urlopen error [Errno -2] Name or service not known>
+   ! 82016700: https://maps2.dnr.state.mn.us/cgi-bin/lakefinder/detail.cgi?type=lake_survey&id=82016700 → <urlopen error [Errno -2] Name or service not known>
+2b) Species summary for 4375 more lakes (throttled)…
+   0/4375 (failures so far: 1)
+   ! mostly failing — LakeFinder endpoint may have changed; stopping
+3) DNR bathymetric contours…
+   downloading https://resources.gisdata.mn.gov/pub/gdrs/data/pub/us_mn_state_dnr/water_lake_bathymetry/gpkg_water_lake_bathymetry.zip …
+   ! https://resources.gisdata.mn.gov/pub/gdrs/data/pub/us_mn_state_dnr/water_lake_bathymetry/gpkg_water_lake_bathymetry.zip → HTTP Error 404: Not Found
+   downloading https://resources.gisdata.mn.gov/pub/gdrs/data/pub/us_mn_state_dnr/water_lake_bathymetry/fgdb_water_lake_bathymetry.zip …
+   ! https://resources.gisdata.mn.gov/pub/gdrs/data/pub/us_mn_state_dnr/water_lake_bathymetry/fgdb_water_lake_bathymetry.zip → HTTP Error 404: Not Found
+   downloading https://resources.gisdata.mn.gov/pub/gdrs/data/pub/us_mn_state_dnr/water_lake_bathymetry/shp_water_lake_bathymetry.zip …
+   ! https://resources.gisdata.mn.gov/pub/gdrs/data/pub/us_mn_state_dnr/water_lake_bathymetry/shp_water_lake_bathymetry.zip → HTTP Error 404: Not Found
+   ! no bathymetry download worked — find the current link at gis.data.mn.gov (search 'Lake Bathymetric') and update BATHY_ZIPS
+  wrote data/lakes-index.json (454 KB)
+4) State record fish…
+   certified: ok
+   historical: ok
+   catch-release: ok
+  wrote data/records.json (16 KB)
+5) Red Lake Reservation boundary (Census TIGERweb)…
+  wrote data/boundaries/red-lake-nation.json (331 KB)
+Done in 33.9 min.

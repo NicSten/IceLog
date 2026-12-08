@@ -1,5 +1,5 @@
 /* IceLog service worker: cache-first app shell so it opens with zero signal. Bump VERSION on deploy. */
-const VERSION = 'icelog-v0.4.0';
+const VERSION = 'icelog-v0.4.0-d2612080234';
 const TILES = 'icelog-tiles'; // separate cache so app updates don't wipe your offline maps
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'icon.svg', 'css/app.css',
