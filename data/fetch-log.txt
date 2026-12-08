@@ -1,4 +1,4 @@
-IceLog DNR fetch — 2026-12-08 15:16 UTC
+IceLog DNR fetch — 2026-12-08 18:33 UTC
 1) Lake index (DNR fisheries-surveyed lakes)…
    fields: objectid, dnr_hydro_id, fw_id, dowlknum, pw_basin_name, pw_parent_name, pw_sub_name, sub_flag, wb_class, lake_class, acres, shore_mi, center_utm_x, center_utm_y, cty_name, dnr_region, fsh_office, outside_mn, delineated_by, delineation_date, delineation_src, delineation_notes, approved_by, approval_date, approval_notes
    4383 lakes
@@ -16,40 +16,34 @@ IceLog DNR fetch — 2026-12-08 15:16 UTC
    layer 'Lake Bathymetric Contours' fields: dow=dowlknum depth=depth
    depth maps exist for 2000 lakes
    04003501: no DNR contours (normal for big shallow lakes like Upper Red → use the drilled-hole depth map)
-  wrote data/lakes/48000200.contours.json (1007 KB)
-  wrote data/lakes/48000200.outline.json (101 KB)
    39000200: no DNR contours (normal for big shallow lakes like Upper Red → use the drilled-hole depth map)
    11020300: no DNR contours (normal for big shallow lakes like Upper Red → use the drilled-hole depth map)
-  wrote data/lakes/11014700.contours.json (285 KB)
-  wrote data/lakes/11014700.outline.json (54 KB)
    69037800: no DNR contours (normal for big shallow lakes like Upper Red → use the drilled-hole depth map)
-  wrote data/lakes/04003000.contours.json (610 KB)
-  wrote data/lakes/04003000.outline.json (48 KB)
-  wrote data/lakes/82016700.contours.json (74 KB)
-  wrote data/lakes/82016700.outline.json (10 KB)
-  wrote data/lakes/62007300.contours.json (11 KB)
-  wrote data/lakes/62007300.outline.json (2 KB)
+3d) Contour fallback via LakeFinder KML…
+   04003501: 0 contour lines, 0 outline polygons
+   39000200: 0 contour lines, 0 outline polygons
+   11020300: 0 contour lines, 0 outline polygons
+   69037800: 0 contour lines, 0 outline polygons
 3c) DNR scanned depth charts…
    1669 lakes have a scanned DNR chart id
-   04003501: ids None → no chart file found
-   48000200: ids ['b0212010'] → ['b0212010.pdf']
-   39000200: ids None → no chart file found
-   11020300: ids ['b0050'] → ['b0050011.pdf', 'b0050020.pdf', 'b0050030.pdf', 'b0050040.pdf']
-   11014700: ids ['b0010'] → ['b0010010.pdf']
-   69037800: ids None → no chart file found
-   04003000: ids ['b0041010'] → ['b0041010.pdf']
-   82016700: ids ['b0469011'] → ['b0469011.pdf']
-   62007300: ids None → no chart file found
-  wrote data/lakemaps.json (39 KB)
-   chart 48000200-0 → 48000200-0.png 579 KB
-   chart 11020300-0 → 11020300-0.png 787 KB
-   chart 11020300-1 → 11020300-1.png 196 KB
-   chart 11020300-2 → 11020300-2.png 382 KB
-   chart 11020300-3 → 11020300-3.png 257 KB
-   chart 11014700-0 → 11014700-0.png 1135 KB
-   chart 04003000-0 → 04003000-0.png 997 KB
-   chart 82016700-0 → 82016700-0.png 856 KB
-  wrote data/charts/index.json (0 KB)
+   04003501: no DNR depth map
+   48000200: ['b0212010.pdf']
+   39000200: no DNR depth map
+   11020300: ['b0050011.pdf', 'b0050020.pdf', 'b0050030.pdf', 'b0050040.pdf']
+   11014700: ['b0010010.pdf']
+   69037800: ['b0272010.pdf', 'b0272020.pdf', 'b0272030.pdf', 'b0272040.pdf', 'b0272050.pdf', 'b0272060.pdf']
+   04003000: ['b0041010.pdf']
+   82016700: ['b0469011.pdf']
+   62007300: ['c0502011.pdf']
+  wrote data/lakemaps.json (40 KB)
+   chart 69037800-0 → 69037800-0.png 795 KB
+   chart 69037800-1 → 69037800-1.png 703 KB
+   chart 69037800-2 → 69037800-2.png 828 KB
+   chart 69037800-3 → 69037800-3.png 652 KB
+   chart 69037800-4 → 69037800-4.png 582 KB
+   chart 69037800-5 → 69037800-5.png 768 KB
+   chart 62007300-0 → 62007300-0.png 453 KB
+  wrote data/charts/index.json (1 KB)
   wrote data/lakes-index.json (550 KB)
   wrote data/lakes-species.json (521 KB)
 4) State record fish…
@@ -59,25 +53,4 @@ IceLog DNR fetch — 2026-12-08 15:16 UTC
   wrote data/records.json (11 KB)
 5) Red Lake Reservation boundary (Census TIGERweb)…
   wrote data/boundaries/red-lake-nation.json (331 KB)
-2b) Species summary for 4374 more lakes (throttled)…
-   0/4374 (failures so far: 0)
-   250/4374 (failures so far: 37)
-   500/4374 (failures so far: 67)
-   750/4374 (failures so far: 96)
-   1000/4374 (failures so far: 130)
-   1250/4374 (failures so far: 161)
-   1500/4374 (failures so far: 188)
-   1750/4374 (failures so far: 224)
-   2000/4374 (failures so far: 253)
-   2250/4374 (failures so far: 277)
-   2500/4374 (failures so far: 304)
-   2750/4374 (failures so far: 348)
-   3000/4374 (failures so far: 383)
-   3250/4374 (failures so far: 407)
-   3500/4374 (failures so far: 434)
-   3750/4374 (failures so far: 476)
-   4000/4374 (failures so far: 531)
-   4250/4374 (failures so far: 589)
-  wrote data/lakes-index.json (615 KB)
-  wrote data/lakes-species.json (521 KB)
-Done in 44.2 min.
+Done in 1.0 min.
