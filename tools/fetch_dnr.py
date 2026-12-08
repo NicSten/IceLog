@@ -192,6 +192,7 @@ def contours_rest(dows, index_by_dow):
                 if x in index_by_dow: index_by_dow[x]["hasContours"] = True
             log(f"   depth maps exist for {len(have)} lakes")
         for dow in dows:
+            if (DATA / "lakes" / f"{dow}.contours.json").exists() and not REFRESH[0]: continue   # already saved
             feats, off = [], 0
             while True:
                 q = get(f"{BATHY_REST}/{cl['id']}/query", {"where": f"{dowf}='{dow}' OR {dowf}='{dow.lstrip('0')}'", "outFields": depf, "outSR": 4326,
@@ -322,11 +323,14 @@ def lf_chart_files(dow):
     return [f"{LAKEMAP_DIR}{mid}{sheet}{rev}.pdf" for (mid, sheet), rev in sorted(best.items())]
 
 
+REFRESH, SAVE_HOOK = [False], [None]
+
+
 def chart_links(dows, existing):
     """Fill existing[dow] = [pdf urls] for lakes that LakeFinder says have a depth map."""
     n = 0
     for i, dow in enumerate(dows):
-        if dow in existing and existing[dow]: continue
+        if dow in existing and not REFRESH[0]: continue      # already looked up (even if "no map") — saved, don't ask again
         try:
             lk = lf_lake(dow)
             if not (lk.get("resources") or {}).get("lakeMap"): existing[dow] = []; continue
@@ -336,7 +340,9 @@ def chart_links(dows, existing):
             n += 1
         except Exception as e:
             if i < 5: log(f"   ! {dow}: {str(e)[-100:]}")
-        if i % 500 == 0 and i: log(f"   chart links {i}/{len(dows)} …")
+        if i % 250 == 0 and i:
+            log(f"   chart links {i}/{len(dows)} …")
+            if SAVE_HOOK[0]: SAVE_HOOK[0]()                    # checkpoint so a cancelled run keeps its progress
         time.sleep(0.25)
     return n
 
@@ -369,7 +375,8 @@ def lake_charts(chart_dows, index_by_dow=None):
     out = DATA / "charts"; out.mkdir(parents=True, exist_ok=True)
     old = DATA / "lakemaps.json"
     urls = (json.loads(old.read_text()).get("urls") or {}) if old.exists() else {}
-    for dow in chart_dows: urls.pop(dow, None)               # always refresh your main lakes
+    for dow in chart_dows:
+        if REFRESH[0] or not urls.get(dow): urls.pop(dow, None)   # main lakes: retry if we have nothing yet
     chart_links(chart_dows, urls)
     for dow in chart_dows:
         if not urls.get(dow):                                 # LakeFinder had nothing → bathymetry-table id fallback
@@ -381,6 +388,7 @@ def lake_charts(chart_dows, index_by_dow=None):
     for dow, us in urls.items():
         if dow not in chart_dows: continue
         for n, u in enumerate(us[:6]):
+            if (out / f"{dow}-{n}.png").exists() and not REFRESH[0]: continue                   # already rendered
             try:
                 tmp = CACHE / u.rsplit("/", 1)[1]; CACHE.mkdir(parents=True, exist_ok=True); tmp.write_bytes(get(u, raw=True, timeout=180))
                 stem = out / f"{dow}-{n}"
@@ -488,7 +496,10 @@ def main():
     ap.add_argument("--lakes", nargs="*", default=DEFAULT_LAKES, help="DOWs to pull full detail (+ contours) for")
     ap.add_argument("--all-surveys", action="store_true", help="species summary for every surveyed lake (slow)")
     ap.add_argument("--contours", action="store_true", help="DNR depth contours for --lakes (needs geopandas)")
+    ap.add_argument("--refresh", action="store_true", help="re-download everything instead of only what's missing")
+    ap.add_argument("--max-age", type=int, default=365, help="re-check a lake's survey after this many days (default 365)")
     a = ap.parse_args()
+    REFRESH[0] = a.refresh
     t0 = time.time()
     log(f"IceLog DNR fetch — {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())}")
 
@@ -523,13 +534,18 @@ def main():
     red_lake_boundary()
     (DATA / "fetch-log.txt").write_text("\n".join(LOG) + "\n")   # quick stuff done — save progress
     if a.all_surveys:
-        todo = [d for d in by if d not in a.lakes]
+        # incremental: skip lakes already saved in data/lakes-species.json unless older than --max-age days
+        cutoff = time.time() - a.max_age * 86400
+        todo = [d for d in by if d not in a.lakes and (a.refresh or d not in species or species[d].get("t", time.time()) < cutoff)]
+        log(f"   {len(by) - len(todo)} lakes already saved — skipping them")
         log(f"2b) Species summary for {len(todo)} more lakes (throttled)…")
         fails = 0
         for i, d in enumerate(todo):
             rec, err = lake_detail(d, by[d], full=False)
             if rec and rec.get("survey"):
-                species[d] = {"d": rec["survey"].get("date"), "s": [[s["code"], num(s["cpue"]), num(s["avgWtLb"])] for s in rec["survey"]["species"]]}
+                species[d] = {"d": rec["survey"].get("date"), "t": int(time.time()), "s": [[s["code"], num(s["cpue"]), num(s["avgWtLb"])] for s in rec["survey"]["species"]]}
+            elif rec:
+                species[d] = {"d": None, "t": int(time.time()), "s": []}   # remember "no survey" so we don't ask again
                 if rec.get("maxDepthFt"): by[d]["maxDepthFt"] = rec["maxDepthFt"]
             elif err: fails += 1
             if i % 250 == 0: log(f"   {i}/{len(todo)} (failures so far: {fails})")
@@ -541,6 +557,7 @@ def main():
         lm = DATA / "lakemaps.json"
         cur = json.loads(lm.read_text()) if lm.exists() else {"dir": LAKEMAP_DIR, "ids": {}, "urls": {}}
         cur.setdefault("urls", {})
+        SAVE_HOOK[0] = lambda: lm.write_text(json.dumps(cur, separators=(",", ":")))
         n = chart_links(list(by), cur["urls"])
         have = sum(1 for v in cur["urls"].values() if v)
         log(f"   {have} lakes have DNR depth-map PDFs ({n} looked up this run)")

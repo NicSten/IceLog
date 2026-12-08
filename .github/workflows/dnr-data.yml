@@ -5,8 +5,12 @@ name: DNR data
 on:
   workflow_dispatch:
     inputs:
+      refresh:
+        description: "Re-download everything (normally only missing lakes are fetched)"
+        type: boolean
+        default: false
       all_surveys:
-        description: "Species for every surveyed lake (~1-1.5 h)"
+        description: "Fill in any lakes still missing species / chart links"
         type: boolean
         default: true
       contours:
@@ -21,7 +25,7 @@ on:
     branches: [main]
     paths: [".github/workflows/dnr-data.yml", "tools/fetch_dnr.py", "tools/georef_charts.py"]
   schedule:
-    - cron: "17 9 1 11,12,1,2 *"   # 1st of Nov–Feb, catches new surveys + winter regs season
+    - cron: "17 9 1 11,12,1,2 *"   # 1st of Nov–Feb: fills in anything missing; lakes re-checked after a year
 
 permissions:
   contents: write
@@ -45,12 +49,14 @@ jobs:
           sudo apt-get install -y -qq poppler-utils > /dev/null
       - name: Fetch DNR data
         env:
-          ALL: ${{ github.event_name != 'workflow_dispatch' || inputs.all_surveys }}
+          ALL: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.all_surveys) }}
+          REFRESH: ${{ github.event_name == 'workflow_dispatch' && inputs.refresh }}
           CONTOURS: ${{ github.event_name != 'workflow_dispatch' || inputs.contours }}
           LAKES: ${{ inputs.lakes }}
         run: |
           ARGS=""
           [ "$ALL" = "true" ] && ARGS="$ARGS --all-surveys"
+          [ "$REFRESH" = "true" ] && ARGS="$ARGS --refresh"
           [ "$CONTOURS" = "true" ] && ARGS="$ARGS --contours"
           [ -n "$LAKES" ] && ARGS="$ARGS --lakes $LAKES"
           python tools/fetch_dnr.py $ARGS
