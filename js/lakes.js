@@ -118,8 +118,11 @@
     if (window.IL_BUNDLED) return { pngs: [], pdfs: [] };
     maps ||= (await j('data/lakemaps.json')) || { ids: {} };
     local ||= (await j('data/charts/index.json')) || {};
+    // exact PDF names for your main lakes (checked by the workflow); for other lakes, best guess = sheet 01, revision 0
     const ids = maps.ids?.[dow] || [];
-    return { pngs: local[dow] || [], pdfs: maps.pattern ? ids.map((id) => maps.pattern.replace('{id}', id).replace('{idl}', id.toLowerCase())) : [] };
+    const pdfs = maps.urls?.[dow]?.length ? maps.urls[dow]
+      : ids.map((id) => { id = String(id).toLowerCase().replace('.pdf', ''); return (maps.dir || 'https://files.dnr.state.mn.us/lakefind/data/lakemaps/') + (id.length >= 8 ? id : id + '010') + '.pdf'; });
+    return { pngs: local[dow] || [], pdfs };
   };
 })(window.IL);
 // warm the offline cache with every chart the workflow rendered (a few MB) so they open on the ice with no signal
