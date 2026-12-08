@@ -4,6 +4,13 @@ Offline-first ice fishing app for Android (installable PWA). Built for **Upper R
 
 - **On Ice** — session clock, tip-up flag timers, conditions + barometer trend, bite windows, catch list
 - **Map** — live GPS, track, waypoints, distance back to the truck, depth map built from your drilled holes, DNR contours, Red Lake Nation no-go alarm, offline satellite/topo maps
+  - **⇕ Depth range** — light up every spot between two depths (hole map + DNR contours); "Match this hole" finds more water like where you're sitting
+  - **➤ Navigate** — tap any waypoint, spot, catch or access → arrow, distance and a buzz when you arrive (tap *to truck* to head back)
+  - **📏 Measure** — tap two points for distance + bearing
+  - **⚓ Public access** — DNR water access sites around the lake
+  - **🛰 Recent satellite** — NASA Sentinel-2 / Landsat (30 m) and VIIRS daily imagery by date, to check ice-up and open water. Free, no key; saved offline with ⤓
+- **Past trips** (More) — every session with its GPS track; tap to replay the day with catches popping up in order
+- **Explore** — 📍 *Near me* (25/50/100 mi) ranks lakes by DNR catch rate for the species you pick, and lists each lake's public accesses
 - **Log** — glove-friendly catch logger with Upper Red's limit check (4 walleye, only 1 over 17")
 - **Moon** — phase, moonrise/set, solunar windows, 14-day outlook, and whether the moon actually matters in *your* catch log
 - **Season** — species mix, bite-time heatmap, barometer, best lures, lakes, PBs
@@ -23,7 +30,7 @@ Before each trip, on Wi-Fi: Map → zoom to your area → **⤓** to save the ma
 ## Load real DNR data (run on your PC)
 
 ```bash
-python tools/fetch_dnr.py                                   # all-lake index + Upper Red survey + Red Lake Nation boundary
+python tools/fetch_dnr.py                                   # all-lake index + Upper Red survey + Red Lake Nation boundary + public access sites
 python tools/fetch_dnr.py --lakes 04003501 39000200 --contours   # + DNR depth contours (pip install geopandas pyogrio)
 python tools/fetch_dnr.py --all-surveys                     # survey detail for every surveyed lake (slow, throttled)
 git add data && git commit -m "DNR refresh" && git push
@@ -55,7 +62,8 @@ js/astro.js       sun/moon/solunar (SunCalc)
 js/weather.js     Open-Meteo + pressure trend
 js/lakes.js       DNR data loader, geofence math, live GPS
 js/demo.js        defaults + demo data
-js/views/         ontheice, map, log, moon, season, ice, lake, more
+js/imagery.js     NASA GIBS satellite dates + coverage check
+js/views/         ontheice, map, log, moon, season, ice, lake, more, trips, explore, plan
 data/             DNR output from tools/fetch_dnr.py (+ built-in seed)
 vendor/           Leaflet 1.9.4, SunCalc 1.9.0 (BSD-2)
 tools/fetch_dnr.py

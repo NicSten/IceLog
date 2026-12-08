@@ -128,6 +128,8 @@ icelog/
 | Upper Red depth | **Your drilled holes** (flasher depth + GPS) → IDW depth map | Map → “+ Hole depth” | ✅ |
 | Red Lake Nation boundary | Census TIGERweb reservation polygon | fetch script → geofence alarm | ✅ |
 | Basemap | USGS National Map imagery/topo (public domain) | “Save area offline” prefetches tiles into a separate SW cache | ✅ once saved |
+| Public water access | DNR ArcGIS `struc_water_access_sites` (~3,000 points) | fetch script → `data/access.json`; until then the app asks DNR for the lake's area and caches it. Matched by location (Upper Red's accesses have no lake ID) | ✅ |
+| Recent satellite | NASA GIBS WMTS — HLS Sentinel-2 / Landsat 30 m, VIIRS 250 m daily (public domain, no key) | tiles by date; date list from GIBS DescribeDomains | ✅ once saved |
 | Regs | Hand-entered (DNR changes them; Upper Red is set each fall) | Lake seed + your regs table | ✅ |
 
 Why a fetch script instead of calling DNR from the phone: DNR endpoints aren't built for browser apps (CORS, uptime), and there's no signal on the ice anyway. Pull once at home, ship as static JSON.

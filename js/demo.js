@@ -93,6 +93,19 @@
       ice.push({ id: 'i' + i, lakeId: lake.id, spotId: spot.id, at: start, clearIn: Math.round((5 + i * 0.55 + between(-0.5, 0.5)) * 4) / 4, whiteIn: Math.round(between(0, 3) * 2) / 2, snowIn: Math.round(between(0, 6)) });
     }
 
+    // GPS tracks for past trips (walk out from the access, hop holes around the spot, walk back) → Trips replay
+    const tracks = sessions.map((s) => {
+      const sp = SPOTS.find((x) => x.id === s.spotId), a0 = [sp.lat - 0.006, sp.lon + 0.018], pts = [], n = 90;
+      for (let k = 0; k <= n; k++) {
+        const f = k / n, t = s.startAt + f * (s.endAt - s.startAt);
+        const out = Math.min(1, f / 0.12), back = Math.max(0, (f - 0.9) / 0.1), w = out - back;     // walk out, fish, walk back
+        const jig = f > 0.12 && f < 0.9 ? [Math.sin(k / 4) * 0.0012, Math.cos(k / 6) * 0.002] : [0, 0];
+        pts.push([+(a0[0] + (sp.lat - a0[0]) * w + jig[0]).toFixed(6), +(a0[1] + (sp.lon - a0[1]) * w + jig[1]).toFixed(6), Math.round(t)]);
+      }
+      return { id: 'trk-' + s.id, sessionId: s.id, points: pts };
+    });
+    await IL.db.bulk('tracks', tracks);
+
     // drilled holes w/ flasher depth — builds your own depth map (Upper Red only)
     SPOTS.filter((s) => s.lakeId === 'url').forEach((s) => {
       for (let k = 0; k < 40; k++) {

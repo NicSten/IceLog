@@ -491,6 +491,35 @@ def red_lake_boundary():
         log(f"   ! boundary fetch failed: {e}")
 
 
+# ---------------------------------------------------------------- 6. Public water access sites
+ACCESS = f"{AGS}/struc_water_access_sites/MapServer/0/query"
+
+def access_sites():
+    """Every DNR-listed public water access (~3,000) → data/access.json, matched to lakes by location in the app
+    (the layer's lake ID is often blank — Upper Red's accesses have none)."""
+    log("6) Public water access sites…")
+    try:
+        rows, offset = [], 0
+        fields = ["access_name", "launch_type", "administrator", "lake_name", "trailer_parking_spaces_non_ada", "alerts"]
+        while True:
+            page = get(ACCESS, {"where": "1=1", "outFields": ",".join(fields), "returnGeometry": "true", "outSR": 4326,
+                                "resultOffset": offset, "resultRecordCount": 2000, "f": "json"})
+            if "error" in page: raise RuntimeError(page["error"])
+            feats = page.get("features", [])
+            for f in feats:
+                a, g = f["attributes"], f.get("geometry") or {}
+                if "x" not in g: continue
+                rows.append([round(g["y"], 5), round(g["x"], 5), (a.get("access_name") or "Public access").strip(), a.get("launch_type"),
+                             a.get("administrator"), a.get("lake_name"), a.get("trailer_parking_spaces_non_ada") or 0, a.get("alerts")])
+            if not page.get("exceededTransferLimit") and len(feats) < 2000: break
+            offset += len(feats)
+        if not rows: raise RuntimeError("no features")
+        write(DATA / "access.json", {"source": "MN DNR Water Access Sites", "fields": ["lat", "lon", "name", "launch", "admin", "lake", "trailer", "alerts"], "rows": rows})
+        log(f"   {len(rows)} access sites")
+    except Exception as e:
+        log(f"   ! access sites failed: {e}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--lakes", nargs="*", default=DEFAULT_LAKES, help="DOWs to pull full detail (+ contours) for")
@@ -532,6 +561,7 @@ def main():
     if species: write(sp_path, species)
     records()
     red_lake_boundary()
+    access_sites()
     (DATA / "fetch-log.txt").write_text("\n".join(LOG) + "\n")   # quick stuff done — save progress
     if a.all_surveys:
         # incremental: skip lakes already saved in data/lakes-species.json unless older than --max-age days

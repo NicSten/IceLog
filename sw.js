@@ -1,11 +1,11 @@
 /* IceLog service worker: cache-first app shell so it opens with zero signal. Bump VERSION on deploy. */
-const VERSION = 'icelog-v0.4.0-d2612080526';
+const VERSION = 'icelog-v0.7.0';
 const TILES = 'icelog-tiles'; // separate cache so app updates don't wipe your offline maps
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'icon.svg', 'css/app.css',
   'js/core.js', 'js/db.js', 'js/rules.js', 'js/astro.js', 'js/weather.js', 'js/demo.js',
-  'js/lakes.js', 'js/predict.js', 'js/mapkit.js', 'js/chartoverlay.js', 'data/lakes-seed.js', 'data/records-seed.js', 'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/suncalc.js',
-  'js/views/ontheice.js', 'js/views/ice.js', 'js/views/season.js', 'js/views/log.js', 'js/views/more.js', 'js/views/map.js', 'js/views/moon.js', 'js/views/lake.js', 'js/views/plan.js', 'js/views/explore.js', 'js/views/chart.js',
+  'js/lakes.js', 'js/predict.js', 'js/mapkit.js', 'js/chartoverlay.js', 'js/imagery.js', 'data/lakes-seed.js', 'data/records-seed.js', 'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/suncalc.js',
+  'js/views/ontheice.js', 'js/views/ice.js', 'js/views/season.js', 'js/views/log.js', 'js/views/more.js', 'js/views/map.js', 'js/views/moon.js', 'js/views/lake.js', 'js/views/plan.js', 'js/views/explore.js', 'js/views/chart.js', 'js/views/trips.js',
 ];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
@@ -17,6 +17,11 @@ self.addEventListener('fetch', (e) => {
   // USGS map tiles: cache-first, stored forever (prefetched by "Save area offline")
   if (url.hostname === 'basemap.nationalmap.gov') {
     e.respondWith(caches.open(TILES).then(async (c) => (await c.match(e.request)) || fetch(e.request).then((r) => { c.put(e.request, r.clone()); return r; })));
+    return;
+  }
+  // NASA GIBS satellite tiles: the date is in the URL, so a tile never changes → cache-first, keep for offline
+  if (url.hostname === 'gibs.earthdata.nasa.gov' && !url.pathname.endsWith('.xml')) {
+    e.respondWith(caches.open(TILES).then(async (c) => (await c.match(e.request)) || fetch(e.request).then((r) => { if (r.ok || r.type === 'opaque') c.put(e.request, r.clone()); return r; })));
     return;
   }
   if (url.hostname === 'enterprise.gisdata.mn.gov') {

@@ -22,6 +22,13 @@
         labels.addLayer(L.marker([c[1], c[0]], { interactive: false, icon: L.divIcon({ className: '', html: `<span class="dlabel">${f.properties.depth}</span>` }) }));
       });
       const g = L.layerGroup([lines, labels]); g.maxDepth = max; g.bounds = lines.getBounds();
+      // depth-range highlight: contours inside [min,max] go bold green, the rest fade back
+      g.setBand = (band) => lines.eachLayer((ly) => {
+        const d = ly.feature.properties.depth, inb = band && d >= band.min && d <= band.max;
+        ly.setStyle(!band ? { color: depthColor(d, max), weight: d % 10 === 0 ? 2.2 : 1.2, opacity: 0.95 }
+          : inb ? { color: '#4fd18b', weight: 3.4, opacity: 1 } : { color: depthColor(d, max), weight: 1, opacity: 0.28 });
+        if (inb) ly.bringToFront();
+      });
       return g;
     },
 

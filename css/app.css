@@ -151,3 +151,10 @@ a.btn.pri{color:#04121d}
 .dlabel{display:inline-block;transform:translate(-50%,-50%);font:700 10px system-ui;color:#04121d;background:#d6f1ffd9;border-radius:6px;padding:0 4px}
 .maplegend{background:#152130e0;border:1px solid #24364b;border-radius:10px;padding:6px 8px;font-size:11px;color:#9fb3c6;width:130px;margin-top:150px!important}
 .alh{width:44px;height:44px;border-radius:50%;background:#ff7a2f;color:#1a0a00;display:grid;place-items:center;font:800 22px system-ui;box-shadow:0 0 0 3px #fff,0 4px 12px #0008}
+/* map tools */
+.mapbtns .btn{min-height:42px;min-width:44px;padding:8px 10px}
+.accpin{width:28px;height:28px;border-radius:50%;background:#c9a4ff;color:#1a1030;display:grid;place-items:center;font:700 15px system-ui;box-shadow:0 0 0 2px #0b1118,0 2px 6px #0008}
+.zlegend{background:#152130e0;border:1px solid #24364b;border-radius:10px;padding:6px 8px;font-size:11px;color:#9fb3c6}
+.mtip{background:#f2c14e;color:#1a1200;border:0;font-weight:800;font-size:13px;box-shadow:0 2px 8px #0008}
+.mtip:before{display:none}
+.leaflet-popup-content{min-width:170px}
