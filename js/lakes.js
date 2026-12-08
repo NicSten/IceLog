@@ -18,7 +18,9 @@
     },
     search(q) {
       q = q.trim().toLowerCase(); if (!q) return [];
-      return (IL.lakes.index || []).filter((l) => l.name.toLowerCase().includes(q) || l.dow.startsWith(q) || (l.county || '').toLowerCase().includes(q)).slice(0, 30);
+      // rank: name starts with query → name contains → DOW → county match; bigger lakes first within a rank
+      const rank = (l) => { const n = l.name.toLowerCase(); return n.startsWith(q) ? 0 : n.includes(q) ? 1 : l.dow.startsWith(q) ? 2 : (l.county || '').toLowerCase().includes(q) ? 3 : 9; };
+      return (IL.lakes.index || []).map((l) => [rank(l), l]).filter(([r]) => r < 9).sort((a, b) => a[0] - b[0] || (b[1].acres || 0) - (a[1].acres || 0)).slice(0, 30).map(([, l]) => l);
     },
     async info(dow) {
       let rec = await IL.db.get('lakeInfo', dow);
