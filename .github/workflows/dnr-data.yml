@@ -19,7 +19,7 @@ on:
         default: ""
   push:
     branches: [main]
-    paths: [".github/workflows/dnr-data.yml", "tools/fetch_dnr.py"]
+    paths: [".github/workflows/dnr-data.yml", "tools/fetch_dnr.py", "tools/georef_charts.py"]
   schedule:
     - cron: "17 9 1 11,12,1,2 *"   # 1st of Nov–Feb, catches new surveys + winter regs season
 
@@ -41,7 +41,7 @@ jobs:
           python-version: "3.12"
       - name: Install tools
         run: |
-          pip install --quiet geopandas pyogrio
+          pip install --quiet geopandas pyogrio opencv-python-headless scipy
           sudo apt-get install -y -qq poppler-utils > /dev/null
       - name: Fetch DNR data
         env:
@@ -54,6 +54,7 @@ jobs:
           [ "$CONTOURS" = "true" ] && ARGS="$ARGS --contours"
           [ -n "$LAKES" ] && ARGS="$ARGS --lakes $LAKES"
           python tools/fetch_dnr.py $ARGS
+          python tools/georef_charts.py || echo "chart auto-align failed (charts still work full screen)"
       - name: Commit results
         if: always()
         run: |

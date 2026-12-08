@@ -49,7 +49,9 @@
       const sid = await IL.db.setting('activeSession');
       const session = sid && (await IL.db.get('sessions', sid));
       const lakes = await IL.db.all('lakes');
-      const lake = (session && lakes.find((l) => l.id === session.lakeId)) || lakes.find((l) => l.primary) || lakes[0];
+      // lake picked from Explore ("Open on GPS map") wins, then the active session's lake, then home lake
+      const picked = IL.state.mapLake && lakes.find((l) => l.dow === IL.state.mapLake || l.id === IL.state.mapLake);
+      const lake = picked || (session && lakes.find((l) => l.id === session.lakeId)) || lakes.find((l) => l.primary) || lakes[0];
       const [holes, catches, waypoints, tracks, spots] = await Promise.all(['holes', 'catches', 'waypoints', 'tracks', 'spots'].map((s) => IL.db.all(s)));
       const lakeHoles = holes.filter((h) => h.lakeId === lake.id);
       const track = tracks.find((t) => t.sessionId === sid);
@@ -118,6 +120,17 @@
       // --- track ---
       let trackLine = null;
       if (track?.points.length) { trackLine = L.polyline(track.points.map((p) => [p[0], p[1]]), { color: '#ff7a2f', weight: 3, dashArray: '2 6' }); overlays['Today’s track'] = trackLine.addTo(map); }
+      // --- scanned DNR chart laid over the map (auto-aligned by the data job, or aligned by hand) ---
+      const chart = await IL.lakes.chart(lake.dow || lake.id);
+      let chartLayer = null, chartKey = null, corners = null, align = null;
+      if (chart.pngs.length) {
+        const png = chart.pngs[0]; chartKey = png.split('/').pop().replace('.png', '');
+        align = await IL.chartAlign.get(chartKey);
+        if (!align) { const im = await new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = png; }); align = IL.chartAlign.guess(lake, im?.naturalWidth || 1600, im?.naturalHeight || 1100, outl); }
+        corners = { tl: align.tl, tr: align.tr, bl: align.bl };
+        chartLayer = new IL.AffineImage(png, corners, { opacity: 0.6 });
+        overlays['DNR chart overlay'] = chartLayer.addTo(map);
+      }
       L.control.layers(Object.fromEntries(Object.entries(bases)), overlays, { position: 'topright', collapsed: false }).addTo(map);
       const layerCtl = IL.$('.leaflet-control-layers', el); if (layerCtl) { layerCtl.style.marginTop = '130px'; layerCtl.style.display = 'none'; }
       L.control.scale({ imperial: true, metric: false, position: 'bottomleft' }).addTo(map);
@@ -167,7 +180,39 @@
       }
       map.on('dragstart', () => { follow = false; IL.$('#bFollow').style.color = ''; });
       IL.$('#bFollow').onclick = () => { follow = true; IL.$('#bFollow').style.color = 'var(--ice)'; if (IL.state.lastFix) map.panTo([IL.state.lastFix.lat, IL.state.lastFix.lon]); };
-      IL.$('#bChart').onclick = () => IL.openChart(lake.dow || lake.id, lake.name);
+      // chart button: with an overlay → opacity / align panel; without → full-screen chart viewer
+      IL.$('#bChart').onclick = () => {
+        if (!chartLayer) return IL.openChart(lake.dow || lake.id, lake.name);
+        const p = IL.$('#chartPanel'); p.style.display = p.style.display === 'none' ? 'block' : 'none';
+      };
+      if (chartLayer) {
+        const label = { manual: 'aligned by you', auto: 'auto-aligned', 'auto-low': 'auto-aligned — check it', guess: 'rough placement — align it' }[align.source];
+        el.insertAdjacentHTML('beforeend', `<div id="chartPanel" class="card" style="position:fixed;left:10px;right:64px;bottom:140px;z-index:650;background:#152130f5;display:${align.source === 'auto' || align.source === 'manual' ? 'none' : 'block'}">
+          <div class="row between"><b>DNR chart overlay</b><span class="sm ${align.source === 'manual' || align.source === 'auto' ? 'good' : 'warn'}" id="alSrc">${label}</span></div>
+          <label class="f">Opacity</label><input type="range" id="chOp" min="0.15" max="1" step="0.05" value="0.6" style="padding:0">
+          <div class="grid3" style="margin-top:10px"><button class="btn sm" id="chAlign">Align</button><button class="btn sm" id="chFull">Full screen</button><button class="btn sm" id="chReset">Reset</button></div>
+          <p class="sm faint" id="alHelp" style="margin:8px 0 0;display:none">Drag <b>✥</b> to slide the chart, <b>⟳</b> to turn + resize it. Line up the shoreline with the satellite/DNR outline, then tap Done.</p></div>`);
+        IL.$('#chOp').oninput = (e) => chartLayer.setOpacity(+e.target.value);
+        IL.$('#chFull').onclick = () => IL.openChart(lake.dow || lake.id, lake.name);
+        IL.$('#chReset').onclick = async () => { await IL.chartAlign.reset(chartKey); IL.toast('Back to automatic placement'); IL.render(); };
+        let hMove = null, hRot = null;
+        const icon = (t) => L.divIcon({ className: '', html: `<div class="alh">${t}</div>`, iconSize: [44, 44], iconAnchor: [22, 22] });
+        const syncHandles = () => { hMove.setLatLng(IL.chartAlign.centre(corners)); hRot.setLatLng(IL.chartAlign.handle(corners)); };
+        IL.$('#chAlign').onclick = async () => {
+          if (hMove) {                                   // Done
+            map.removeLayer(hMove); map.removeLayer(hRot); hMove = hRot = null; follow = true;
+            await IL.chartAlign.save(chartKey, corners); IL.$('#chAlign').textContent = 'Align'; IL.$('#alHelp').style.display = 'none';
+            IL.$('#alSrc').textContent = 'aligned by you'; IL.$('#alSrc').className = 'sm good'; IL.toast('Chart alignment saved'); return;
+          }
+          follow = false; IL.$('#chAlign').textContent = 'Done'; IL.$('#alHelp').style.display = 'block';
+          map.fitBounds(L.latLngBounds([corners.tl, corners.tr, corners.bl]), { padding: [30, 30] });
+          let last;
+          hMove = L.marker(IL.chartAlign.centre(corners), { draggable: true, icon: icon('✥'), zIndexOffset: 1000 }).addTo(map)
+            .on('dragstart', (e) => (last = e.target.getLatLng())).on('drag', (e) => { const n = e.target.getLatLng(); corners = IL.chartAlign.move(corners, [last.lat, last.lng], [n.lat, n.lng]); last = n; chartLayer.setCorners(corners); hRot.setLatLng(IL.chartAlign.handle(corners)); });
+          hRot = L.marker(IL.chartAlign.handle(corners), { draggable: true, icon: icon('⟳'), zIndexOffset: 1000 }).addTo(map)
+            .on('dragstart', (e) => (last = e.target.getLatLng())).on('drag', (e) => { const n = e.target.getLatLng(); corners = IL.chartAlign.rotScale(corners, [last.lat, last.lng], [n.lat, n.lng]); last = n; chartLayer.setCorners(corners); hMove.setLatLng(IL.chartAlign.centre(corners)); });
+        };
+      }
       IL.$('#bLayers').onclick = () => { if (layerCtl) layerCtl.style.display = layerCtl.style.display === 'none' ? 'block' : 'none'; };
       IL.$('#bOffline').onclick = () => {
         const name = Object.keys(bases).find((k) => map.hasLayer(bases[k])), src = TILE_SOURCES[name];

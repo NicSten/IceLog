@@ -150,3 +150,4 @@ a.btn.pri{color:#04121d}
 .grab{width:44px;height:5px;border-radius:3px;background:var(--ink3);margin:-4px auto 8px;cursor:pointer;padding:6px 0;background-clip:content-box}
 .dlabel{display:inline-block;transform:translate(-50%,-50%);font:700 10px system-ui;color:#04121d;background:#d6f1ffd9;border-radius:6px;padding:0 4px}
 .maplegend{background:#152130e0;border:1px solid #24364b;border-radius:10px;padding:6px 8px;font-size:11px;color:#9fb3c6;width:130px;margin-top:150px!important}
+.alh{width:44px;height:44px;border-radius:50%;background:#ff7a2f;color:#1a0a00;display:grid;place-items:center;font:800 22px system-ui;box-shadow:0 0 0 3px #fff,0 4px 12px #0008}

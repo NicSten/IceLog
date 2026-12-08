@@ -4,7 +4,7 @@ const TILES = 'icelog-tiles'; // separate cache so app updates don't wipe your o
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'icon.svg', 'css/app.css',
   'js/core.js', 'js/db.js', 'js/rules.js', 'js/astro.js', 'js/weather.js', 'js/demo.js',
-  'js/lakes.js', 'js/predict.js', 'js/mapkit.js', 'data/lakes-seed.js', 'data/records-seed.js', 'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/suncalc.js',
+  'js/lakes.js', 'js/predict.js', 'js/mapkit.js', 'js/chartoverlay.js', 'data/lakes-seed.js', 'data/records-seed.js', 'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/suncalc.js',
   'js/views/ontheice.js', 'js/views/ice.js', 'js/views/season.js', 'js/views/log.js', 'js/views/more.js', 'js/views/map.js', 'js/views/moon.js', 'js/views/lake.js', 'js/views/plan.js', 'js/views/explore.js', 'js/views/chart.js',
 ];
 
