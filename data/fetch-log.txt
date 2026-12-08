@@ -1,4 +1,4 @@
-IceLog DNR fetch — 2026-12-08 18:36 UTC
+IceLog DNR fetch — 2026-12-08 19:23 UTC
 1) Lake index (DNR fisheries-surveyed lakes)…
    fields: objectid, dnr_hydro_id, fw_id, dowlknum, pw_basin_name, pw_parent_name, pw_sub_name, sub_flag, wb_class, lake_class, acres, shore_mi, center_utm_x, center_utm_y, cty_name, dnr_region, fsh_office, outside_mn, delineated_by, delineation_date, delineation_src, delineation_notes, approved_by, approval_date, approval_notes
    4383 lakes
@@ -36,13 +36,6 @@ IceLog DNR fetch — 2026-12-08 18:36 UTC
    82016700: ['b0469011.pdf']
    62007300: ['c0502011.pdf']
   wrote data/lakemaps.json (40 KB)
-   chart 69037800-0 → 69037800-0.png 795 KB
-   chart 69037800-1 → 69037800-1.png 703 KB
-   chart 69037800-2 → 69037800-2.png 828 KB
-   chart 69037800-3 → 69037800-3.png 652 KB
-   chart 69037800-4 → 69037800-4.png 582 KB
-   chart 69037800-5 → 69037800-5.png 768 KB
-   chart 62007300-0 → 62007300-0.png 453 KB
   wrote data/charts/index.json (1 KB)
   wrote data/lakes-index.json (550 KB)
   wrote data/lakes-species.json (521 KB)
@@ -53,4 +46,7 @@ IceLog DNR fetch — 2026-12-08 18:36 UTC
   wrote data/records.json (11 KB)
 5) Red Lake Reservation boundary (Census TIGERweb)…
   wrote data/boundaries/red-lake-nation.json (331 KB)
-Done in 0.7 min.
+6) Public water access sites…
+  wrote data/access.json (378 KB)
+   3025 access sites
+Done in 3.1 min.
