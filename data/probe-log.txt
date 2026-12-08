@@ -1,0 +1,202 @@
+
+== PAGE https://www.dnr.state.mn.us/lakefind/lake.html?id=62007300 → 200 text/html; charset=UTF-8 67256 chars
+   inline: var map, id;
+   inline: var lakefinder_api = "https://maps.dnr.state.mn.us/cgi-bin/lakefinder/search.cgi?context=desktop&callback=?";
+   inline: var compass = new Compass("map");
+   inline: $("#map").hide();
+   inline: url: lakefinder_api, dataType: "jsonp", async: false, data: {id:id}, jsonpCallback: 'foo',
+   inline: <div id="map"></div>
+   inline: <li> <a title="Source: Minnesota DNR - Division of Ecological and Water Resources" href="https://files.dnr.state.mn.us/natural_resources/water/lakes/aquatic_plant_reports/<%= lake.id %>_<%= apr_id %>.pdf">Aquatic Plant S
+   inline: <h2><i class="fa-solid fa-location-dot"></i> Lake maps</h2>
+   inline: <% if(lake.resources.lakeMap) { %><li> <a title="Source: Minnesota DNR - Division of Ecological and Water Resources" href="/lakefind/showmap.html?downum=<%= lake.id %>">Lake Depth</a></li> <% } %>
+   inline: <li> <a title="Source: Minnesota DNR" href="/maps/compass.html?mapext=<%= lake.bbox["epsg:4326"].join('+') %>">Recreation Compass</a> &raquo;</li>
+   inline: <li> <a title="Source: Minnesota DNR" href="https://maps.dnr.state.mn.us/cgi-bin/mapserv/lakefinder_kml?mode=nquery&lake=<%= lake.id %>">Google Earth/KML</a></li>
+   inline: {"path":{"baseUrl":"\/","pathPrefix":"","currentPath":"node\/5618","currentPathIsAdmin":false,"isFront":false,"currentLanguage":"en","currentQuery":{"id":"62007300"}},"pluralDelimiter":"\u0003","suppressDeprecationErrors
+   inline: (function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a66cf03c1c0554a3',t:'MTc5Njc0NTE1OQ=='};var l=win
+
+== PAGE https://www.dnr.state.mn.us/lakefind/index.html → 200 text/html; charset=UTF-8 53607 chars
+   inline: url: "https://maps.dnr.state.mn.us/cgi-bin/gazetteer/gazetteer2.cgi?type=county&callback=?",
+   inline: dataType: "jsonp", jsonpCallback: "foo",
+   inline: {"path":{"baseUrl":"\/","pathPrefix":"","currentPath":"node\/5617","currentPathIsAdmin":false,"isFront":false,"currentLanguage":"en"},"pluralDelimiter":"\u0003","suppressDeprecationErrors":true,"google_analytics":{"accou
+   inline: (function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a66cf03fb9e59b4f',t:'MTc5Njc0NTE1OQ=='};var l=win
+
+== PAGE https://www.dnr.state.mn.us/lakefind/showmap.html?mapid=b0050&name=Leech+Lake → 200 text/html; charset=UTF-8 56896 chars
+   inline: <li> <a title="Source: Minnesota DNR - Division of Ecological and Water Resources" href="https://files.dnr.state.mn.us/natural_resources/water/lakes/aquatic_plant_reports/<%= lake.id %>_<%= apr_id %>.pdf">Aquatic Plant S
+   inline: <h2><i class="fa-solid fa-location-dot"></i> Lake maps</h2>
+   inline: <% if(lake.resources.lakeMap) { %><li> <a title="Source: Minnesota DNR - Division of Ecological and Water Resources" href="/lakefind/showmap.html?downum=<%= lake.id %>">Lake Depth</a></li> <% } %>
+   inline: <li> <a title="Source: Minnesota DNR" href="/maps/compass.html?mapext=<%= lake.bbox["epsg:4326"].join('+') %>">Recreation Compass</a> &raquo;</li>
+   inline: <li> <a title="Source: Minnesota DNR" href="https://maps.dnr.state.mn.us/cgi-bin/mapserv/lakefinder_kml?mode=nquery&lake=<%= lake.id %>">Google Earth/KML</a></li>
+   inline: this_title = 'Lake Depth Maps: ';
+   inline: var js_version = '26.04.14.10.25'; var this_page = {"page": [{"title": "Lake Depth Maps","modified": "2025.10.28-11.00.02","updated": "October 28, 2025 @ 11:00 AM","current": "/lakefind/showmap.html?mapid=b0050&amp;name=
+   inline: (function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a66cf0403b4da1d0',t:'MTc5Njc0NTE1OQ=='};var l=win
+   inline: {"path":{"baseUrl":"\/","pathPrefix":"","currentPath":"node\/1311","currentPathIsAdmin":false,"isFront":false,"currentLanguage":"en","currentQuery":{"mapid":"b0050","name":"Leech Lake"}},"pluralDelimiter":"\u0003","suppr
+
+== SCRIPT https://cdnjs.cloudflare.com/ajax/libs/jquery-ajaxtransport-xdomainrequest/1.0.3/jquery.xdomainrequest.min.js → 200 1902 chars
+
+== SCRIPT https://maps.dnr.state.mn.us/compass/lib/inset.js → 200 15641 chars
+   ref: https://maps.dnr.state.mn.us/cgi-bin/where.cgi?layers=state+county+hydrography+management_units+pls+elevation+other_public_land+conservation_officers&version=2&callback=?
+
+== SCRIPT https://www.dnr.state.mn.us/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js → 200 1239 chars
+
+== SCRIPT https://www.dnr.state.mn.us/core/assets/vendor/jquery/jquery.min.js?v=26.11.20.16.45 → 200 87533 chars
+
+== SCRIPT https://www.dnr.state.mn.us/core/assets/vendor/once/once.min.js → 200 1357 chars
+
+== SCRIPT https://www.dnr.state.mn.us/core/assets/vendor/underscore/underscore-min.js → 200 19668 chars
+
+== SCRIPT https://www.dnr.state.mn.us/core/assets/vendor/underscore/underscore-min.js?v=26.11.20.16.45 → 200 19668 chars
+
+== SCRIPT https://www.dnr.state.mn.us/core/misc/drupal.init.js?v=26.11.25 → 200 978 chars
+
+== SCRIPT https://www.dnr.state.mn.us/core/misc/drupal.js?v=26.11.25 → 200 21057 chars
+
+== SCRIPT https://www.dnr.state.mn.us/core/misc/drupalSettingsLoader.js → 200 691 chars
+
+== SCRIPT https://www.dnr.state.mn.us/core/misc/states.js → 200 23322 chars
+
+== SCRIPT https://www.dnr.state.mn.us/libraries/bootstrap/js/bootstrap.min.js → 200 49509 chars
+
+== SCRIPT https://www.dnr.state.mn.us/modules/contrib/extlink/js/extlink.js?v=26.04.17 → 200 24881 chars
+
+== SCRIPT https://www.dnr.state.mn.us/modules/contrib/google_analytics/js/google_analytics.js → 200 6908 chars
+
+== SCRIPT https://www.dnr.state.mn.us/modules/contrib/ui_accordion/js/accordion.frontend.js?v=26.03.24.12.20 → 200 5401 chars
+
+== SCRIPT https://www.dnr.state.mn.us/modules/contrib/ui_tabs/js/tabs.frontend.js?v=26.03.24.12.30 → 200 2228 chars
+
+== SCRIPT https://www.dnr.state.mn.us/modules/contrib/webform/js/webform.behaviors.js → 200 1377 chars
+
+== SCRIPT https://www.dnr.state.mn.us/modules/contrib/webform/js/webform.states.js → 200 22093 chars
+
+== SCRIPT https://www.dnr.state.mn.us/modules/contrib/webform/modules/webform_bootstrap/js/webform_bootstrap.states.js → 200 695 chars
+
+== SCRIPT https://www.dnr.state.mn.us/themes/contrib/bootstrap/js/attributes.js → 200 10066 chars
+
+== SCRIPT https://www.dnr.state.mn.us/themes/contrib/bootstrap/js/bootstrap-pre-init.js → 200 241 chars
+
+== SCRIPT https://www.dnr.state.mn.us/themes/contrib/bootstrap/js/drupal.bootstrap.js → 200 18660 chars
+
+== SCRIPT https://www.dnr.state.mn.us/themes/contrib/bootstrap/js/misc/states.js → 200 1046 chars
+
+== SCRIPT https://www.dnr.state.mn.us/themes/contrib/bootstrap/js/popover.js → 200 6027 chars
+
+== SCRIPT https://www.dnr.state.mn.us/themes/contrib/bootstrap/js/theme.js → 200 5248 chars
+
+== SCRIPT https://www.dnr.state.mn.us/themes/contrib/bootstrap/js/tooltip.js → 200 2052 chars
+
+== SCRIPT https://www.dnr.state.mn.us/themes/mndnr/highslide/highslide-full.js?v=26.11.20.16.45 → 200 96521 chars
+
+== SCRIPT https://www.dnr.state.mn.us/themes/mndnr/js/dnr-navbar.jquery.min.js?v=26.11.20.16.45 → 200 2856 chars
+
+== SCRIPT https://www.dnr.state.mn.us/themes/mndnr/js/dnr_highslide.js?v=26.11.20.16.45 → 200 7224 chars
+
+== SCRIPT https://www.dnr.state.mn.us/themes/mndnr/js/features.js?v=26.11.20.16.45 → 200 6266 chars
+   ref: GEO.pdf
+   ctx:               ext_href.indexOf('GEO.pdf') !== -1 ||
+
+== SCRIPT https://www.dnr.state.mn.us/themes/mndnr/js/footer.js?v=26.11.20.16.45 → 200 5145 chars
+
+== SCRIPT https://www.dnr.state.mn.us/themes/mndnr/js/header.js?v=26.11.20.16.45 → 200 9434 chars
+   ref: GEO.pdf
+   ctx:             ext_href.indexOf('GEO.pdf') !== -1 ||
+
+== SCRIPT https://www.dnr.state.mn.us/themes/mndnr/js/in-view.min.js?v=26.11.20.16.45 → 200 5310 chars
+
+== ALL REFS
+   http://water.rs.umn.edu
+   https://ajax.googleapis.com
+   https://cdnjs.cloudflare.com
+   https://cdnjs.cloudflare.com/ajax/libs/jQuery-rwdImageMaps/1.6/jquery.rwdImageMaps.min.js
+   https://cdnjs.cloudflare.com/ajax/libs/jquery-ajaxtransport-xdomainrequest/1.0.3/jquery.xdomainrequest.min.js
+   https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/1.4.3/Control.FullScreen.min.css
+   https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/1.4.3/Control.FullScreen.min.js
+   https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.0.3/leaflet.css
+   https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.0.3/leaflet.js
+   https://files.dnr.state.mn.us
+   https://files.dnr.state.mn.us/rlp/regulations/boatwater/local_regs.pdf
+   https://fonts.googleapis.com/css2?family=Open+Sans:wght@500&display=swap
+   https://images.dnr.state.mn.us
+   https://images.dnr.state.mn.us/aboutdnr/BTYR-logo.png
+   https://images.dnr.state.mn.us/lakefinder/lakefinder_banner.jpg
+   https://images.dnr.state.mn.us/natural_resources/invasives/feature/ais1.jpg
+   https://images.dnr.state.mn.us/site_tools/x-twitter-brands-solid.svg
+   https://images.dnr.state.mn.us/staging/mark/invasive-2.svg
+   https://maps.dnr.state.mn.us/cgi-bin/gazetteer/gazetteer2.cgi?type=county&callback=?
+   https://maps.dnr.state.mn.us/cgi-bin/lakefinder/search.cgi?context=desktop&callback=?
+   https://maps.dnr.state.mn.us/cgi-bin/where.cgi?layers=state+county+hydrography+management_units+pls+elevation+other_public_land+conservation_officers&version=2&callback=?
+   https://maps.dnr.state.mn.us/compass/lib/inset.css
+   https://maps.dnr.state.mn.us/compass/lib/inset.js
+   https://maps.dnr.state.mn.us/lakefinder/mobile/
+   https://maps.dnr.state.mn.us/lakefinder/mobile/index.html
+   https://mn.gov/portal/
+   https://mn.gov/showcase/assets/footer-register-to-vote-logo-white-left_tcm12-446670.png
+   https://mn.gov/showcase/assets/footer-register-to-vote-logo-white-right_tcm12-446671.png
+   https://public.govdelivery.com/accounts/MNDNR/subscribers/qualify
+   https://schema.org
+   https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092
+   https://twitter.com/MnDNR
+   https://webapp.pca.state.mn.us/surface-water/search
+   https://whaf-lakes.dnr.state.mn.us
+   https://www.dnr.state.mn.us/
+   https://www.dnr.state.mn.us/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a66cf03c1c0554a3
+   https://www.dnr.state.mn.us/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a66cf03fb9e59b4f
+   https://www.dnr.state.mn.us/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a66cf0403b4da1d0
+   https://www.dnr.state.mn.us/cdn-cgi/l/email-protection#255240474844565140570b414b576556514451400b484b0b5056
+   https://www.dnr.state.mn.us/cdn-cgi/l/email-protection#2b42454d44054f45596b585f4a5f4e054645055e58
+   https://www.dnr.state.mn.us/cdn-cgi/l/email-protection#3e57505851105a504c7e4d4a5f4a5b105350104b4d
+   https://www.dnr.state.mn.us/cdn-cgi/l/email-protection#422b2c242d6c262c300231362336276c2f2c6c3731
+   https://www.dnr.state.mn.us/cdn-cgi/l/email-protection#750210171814060110075b111b073506011401105b181b5b00064a0600171f1016014839141e10331c1b11100750474520051114011006
+   https://www.dnr.state.mn.us/cdn-cgi/l/email-protection#97fef9f1f8b9f3f9e5d7e4e3f6e3f2b9faf9b9e2e4
+   https://www.dnr.state.mn.us/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js
+   https://www.dnr.state.mn.us/lakefind/index.html
+   https://www.dnr.state.mn.us/lakefind/lake.html?id=62007300
+   https://www.dnr.state.mn.us/lakefind/showmap.html?mapid=b0050&amp;name=Leech+Lake
+   https://www.dnr.state.mn.us/node/1311/edit
+   https://www.dnr.state.mn.us/node/5617/edit
+   https://www.dnr.state.mn.us/node/5618/edit
+   https://www.dnr.state.mn.us/themes/mndnr/images/favicons/manifest.json
+   https://www.dnr.state.mn.us/themes/mndnr/images/mndnr_logo.png
+   https://www.dnr.state.mn.us/themes/mndnr/js/GEO.pdf
+   https://www.facebook.com/MinnesotaDNR
+   https://www.googletagmanager.com/gtag/js?id=UA-6205560-1
+   https://www.health.state.mn.us/fish
+   https://www.instagram.com/minnesotadnr
+   https://www.linkedin.com/company/mndnr/
+   https://www.pca.state.mn.us/air-water-land-climate/lake-water-quality
+   https://www.sos.state.mn.us/elections-voting/register-to-vote/
+   https://www.youtube.com/user/MinnesotaDNR
+   https://x.com/mndnr
+
+== TRY detail.cgi types
+  type=lake_survey: 200 44015ch []
+  type=lake_map: 200 93ch []
+  type=lakemap: 200 93ch []
+  type=maps: 200 93ch []
+  type=lake_maps: 200 93ch []
+  type=lake_info: 200 93ch []
+  type=lake: 200 93ch []
+  type=map: 200 93ch []
+  type=lake_depth_map: 200 93ch []
+  type=lakeinfo: 200 93ch []
+
+== TRY other endpoints with Snail id
+  https://maps.dnr.state.mn.us/cgi-bin/lakefinder/lakefinder.cgi?id=62007300 → 404  0ch :: ''
+  https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi?id=62007300 → 404  0ch :: ''
+  https://maps.dnr.state.mn.us/cgi-bin/lakefinder/search.cgi?name=snail → 200 text/plain; charset=ISO-8859-1 920ch :: '{"message":"","results":[{"mapid":["C0502"],"county":"Ramsey","apr_ids":[],"nearest_town":"Shoreview","invasiveSpecies":["Eurasian watermilfoil"],"morphology":{"area":158.43,"shore_length":2.42,"littoral_area":127.79,"mean_depth":0,"max_depth":30},"point":{"epsg:26915":[490024,4991073],"epsg:4326":['
+  https://maps.dnr.state.mn.us/cgi-bin/lakefinder/lakefinder_json.cgi?name=snail → 404  0ch :: ''
+  https://www.dnr.state.mn.us/lakefind/data/lakemaps/index.json → 404  0ch :: ''
+  https://files.dnr.state.mn.us/lakefind/data/lakemaps/ → 403  0ch :: ''
+  REF https://maps.dnr.state.mn.us/cgi-bin/gazetteer/gazetteer2.cgi?type=county&callback=? → 200 18404ch []
+  REF https://maps.dnr.state.mn.us/cgi-bin/lakefinder/search.cgi?context=desktop&callback=? → 200 63ch []
+  REF https://maps.dnr.state.mn.us/cgi-bin/where.cgi?layers=state+county+hydrography+management_units+pls+elevation+other_public_land+conservation_officers&version=2&callback=? → 200 74ch []
+  REF https://www.dnr.state.mn.us/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a66cf03c1c0554a3 → 200 45598ch []
+  REF https://www.dnr.state.mn.us/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a66cf03fb9e59b4f → 200 45086ch []
+  REF https://www.dnr.state.mn.us/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a66cf0403b4da1d0 → 200 45050ch []
+  REF https://www.dnr.state.mn.us/cdn-cgi/l/email-protection#255240474844565140570b414b576556514451400b484b0b5056?id=62007300 → 404 0ch []
+  REF https://www.dnr.state.mn.us/cdn-cgi/l/email-protection#2b42454d44054f45596b585f4a5f4e054645055e58?id=62007300 → 404 0ch []
+  REF https://www.dnr.state.mn.us/cdn-cgi/l/email-protection#3e57505851105a504c7e4d4a5f4a5b105350104b4d?id=62007300 → 404 0ch []
+  REF https://www.dnr.state.mn.us/cdn-cgi/l/email-protection#422b2c242d6c262c300231362336276c2f2c6c3731?id=62007300 → 404 0ch []
+  REF https://www.dnr.state.mn.us/cdn-cgi/l/email-protection#750210171814060110075b111b073506011401105b181b5b00064a0600171f1016014839141e10331c1b11100750474520051114011006?id=62007300 → 404 0ch []
+  REF https://www.dnr.state.mn.us/cdn-cgi/l/email-protection#97fef9f1f8b9f3f9e5d7e4e3f6e3f2b9faf9b9e2e4?id=62007300 → 404 0ch []
+  REF https://www.dnr.state.mn.us/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js?id=62007300 → 200 1239ch []
+  REF https://www.dnr.state.mn.us/themes/mndnr/images/favicons/manifest.json?id=62007300 → 200 357ch []
