@@ -35,12 +35,15 @@ LAKEFINDER = "https://maps.dnr.state.mn.us/cgi-bin/lakefinder/detail.cgi?type=la
 BATHY_REST = f"{AGS}/water_lake_bathymetry/MapServer"   # per-lake query, no giant download
 BATHY_BASE = "https://resources.gisdata.mn.gov/pub/gdrs/data/pub/us_mn_state_dnr/water_lake_bathymetry/"
 BATHY_ZIPS = [BATHY_BASE + f for f in ("gpkg_water_lake_bathymetry.zip", "fgdb_water_lake_bathymetry.zip", "shp_water_lake_bathymetry.zip")]
-LAKEFINDER_SEARCH = "https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi"   # per-county search → map ids
-LAKEMAP_PATTERNS = [  # scanned DNR depth charts; the script tests these and logs which one works
-    "https://files.dnr.state.mn.us/lakefind/data/lakemaps/{id}.pdf",
-    "https://files.dnr.state.mn.us/lakefind/data/lakemaps/{idl}.pdf",
-    "https://files.dnr.state.mn.us/lakefind/data/lakemaps/{id}.PDF",
+LAKEFINDER_SEARCHES = [  # the data job tries these and logs which one answers
+    "https://maps1.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi",
+    "https://maps2.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi",
+    "https://maps.dnr.state.mn.us/cgi-bin/lakefinder/lakefinder_json.cgi",
+    "https://maps1.dnr.state.mn.us/cgi-bin/lakefinder/lakefinder_json.cgi",
+    "https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi",
 ]
+LAKEMAP_DIR = "https://files.dnr.state.mn.us/lakefind/data/lakemaps/"   # e.g. b0050010.pdf = map b0050, sheet 01, rev 0 (Leech)
+LAKEFINDER_KML = "https://maps1.dnr.state.mn.us/cgi-bin/mapserv?map=LAKEFINDER_KML_MAPFILE&mode=nquery&lake={dow}"  # outline + contours as KML
 TIGER = "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer"
 RECORD_PAGES = {
     "certified": "https://www.dnr.state.mn.us/fishing/certified-weight.html",
@@ -59,16 +62,19 @@ def log(msg):
     print(msg); LOG.append(msg)
 
 
-def get(url, params=None, raw=False, tries=3, timeout=90):
+def get(url, params=None, raw=False, tries=4, timeout=90):
     if params: url += ("&" if "?" in url else "?") + urllib.parse.urlencode(params)
     for i in range(tries):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout) as r:
                 b = r.read()
-                return b if raw else json.loads(b.decode("utf-8", "replace"))
+                if raw: return b
+                j = json.loads(b.decode("utf-8", "replace"))
+                if isinstance(j, dict) and isinstance(j.get("error"), dict): raise RuntimeError(f"service error {j['error'].get('code')}: {j['error'].get('message')}")
+                return j
         except Exception as e:
             if i == tries - 1: raise RuntimeError(f"{url} → {e}")
-            time.sleep(3 * (i + 1))
+            time.sleep(8 * (i + 1))
 
 
 def write(path, obj):
@@ -265,56 +271,104 @@ def contours(dows, index_by_dow):
 def _head_ok(url):
     try:
         req = urllib.request.Request(url, headers=UA, method="HEAD")
-        with urllib.request.urlopen(req, timeout=30) as r: return r.status == 200 and "pdf" in (r.headers.get("Content-Type") or "pdf").lower()
+        with urllib.request.urlopen(req, timeout=30) as r: return r.status == 200
     except Exception: return False
+
+
+def _chart_files(mid):
+    """map id → list of PDF URLs. Ids may already be full names (b0050010) or bare (b0050 → try sheets/revisions)."""
+    mid = str(mid).strip().lower().replace(".pdf", "")
+    if len(mid) >= 8: return [LAKEMAP_DIR + mid + ".pdf"] if _head_ok(LAKEMAP_DIR + mid + ".pdf") else []
+    found = []
+    for sheet in range(1, 5):
+        hit = None
+        for rev in range(5, -1, -1):  # newest revision first
+            u = f"{LAKEMAP_DIR}{mid}{sheet:02d}{rev}.pdf"
+            if _head_ok(u): hit = u; break
+        if not hit: break
+        found.append(hit)
+    return found
+
+
+def _search(endpoint, params):
+    j = get(endpoint, params, timeout=60, tries=2)
+    lakes = j.get("results", j.get("result", j)) if isinstance(j, dict) else j
+    if isinstance(lakes, dict): lakes = lakes.get("lakes") or [v for v in lakes.values() if isinstance(v, dict)]
+    return [x for x in (lakes or []) if isinstance(x, dict)]
 
 
 def lake_charts(chart_dows):
     log("3c) DNR scanned depth charts…")
-    maps, sample_logged, pattern = {}, False, None
+    endpoint = None
+    for ep in LAKEFINDER_SEARCHES:
+        try:
+            res = _search(ep, {"county": 62})
+            if res:
+                endpoint = ep; log(f"   LakeFinder search works at {ep}; record keys: {list(res[0].keys())}"); log(f"   sample: {json.dumps(res[0])[:400]}"); break
+            log(f"   {ep}: answered but no lakes")
+        except Exception as e:
+            log(f"   {ep}: {str(e)[-80:]}")
+    if not endpoint:
+        log("   ! no LakeFinder search endpoint answered — charts can't be matched to lakes yet"); return
+    ids = {}
     for cty in range(1, 88):
         try:
-            j = get(LAKEFINDER_SEARCH, {"county": cty}, timeout=60)
+            for lk in _search(endpoint, {"county": cty}):
+                dow = str(lk.get("id") or lk.get("dowNumber") or lk.get("DOWNumber") or "").zfill(8)
+                m = lk.get("mapid") or lk.get("mapIds") or lk.get("mapId") or []
+                if isinstance(m, str): m = [m]
+                if dow.strip("0") and m: ids[dow] = [str(x) for x in m if x]
         except Exception as e:
-            log(f"   ! county {cty}: {e}"); continue
-        lakes = j.get("results", j.get("result", j)) if isinstance(j, dict) else j
-        if isinstance(lakes, dict): lakes = lakes.get("lakes") or list(lakes.values())
-        for lk in lakes or []:
-            if not isinstance(lk, dict): continue
-            if not sample_logged: log(f"   sample record keys: {list(lk.keys())} → mapid={lk.get('mapid')!r}"); sample_logged = True
-            dow = str(lk.get("id") or lk.get("dowNumber") or "").zfill(8)
-            ids = lk.get("mapid") or lk.get("mapIds") or []
-            if isinstance(ids, str): ids = [ids]
-            if dow.strip("0") and ids: maps[dow] = [str(i) for i in ids if i]
+            log(f"   ! county {cty}: {str(e)[-80:]}")
         time.sleep(0.2)
-    log(f"   {len(maps)} lakes have a scanned chart id")
-    if not maps: return
-    # figure out the URL pattern once, using a lake we know has a map
-    probe_dow, probe_ids = next(iter(maps.items()))
-    for pat in LAKEMAP_PATTERNS:
-        if _head_ok(pat.format(id=probe_ids[0], idl=probe_ids[0].lower())): pattern = pat; break
-    if not pattern:
-        log(f"   ! none of the PDF URL patterns worked for map id {probe_ids[0]} — update LAKEMAP_PATTERNS"); write(DATA / "lakemaps.json", {"pattern": None, "ids": maps}); return
-    log(f"   chart URL pattern: {pattern}")
-    write(DATA / "lakemaps.json", {"pattern": pattern, "ids": maps})
-    # render charts for your main lakes to PNG so the app can show them offline (needs pdftoppm / poppler-utils)
+    log(f"   {len(ids)} lakes have a DNR chart id")
+    if not ids: return
+    out = DATA / "charts"; out.mkdir(parents=True, exist_ok=True)
+    urls = {}
+    for dow in chart_dows:  # resolve real PDF names for your lakes (HEAD checks); others resolved in the app from the id
+        urls[dow] = [u for mid in ids.get(dow, [])[:3] for u in _chart_files(mid)]
+        log(f"   {dow}: {len(urls[dow])} chart file(s) {[u.rsplit('/', 1)[1] for u in urls[dow]]}")
+    write(DATA / "lakemaps.json", {"dir": LAKEMAP_DIR, "ids": ids, "urls": urls})
     import shutil, subprocess
     if not shutil.which("pdftoppm"): log("   skip PNG render: pdftoppm not installed"); return
-    out = DATA / "charts"; out.mkdir(parents=True, exist_ok=True)
-    for dow in chart_dows:
-        for n, mid in enumerate(maps.get(dow, [])[:4]):
+    for dow, us in urls.items():
+        for n, u in enumerate(us[:4]):
             try:
-                pdf = get(pattern.format(id=mid, idl=mid.lower()), raw=True, timeout=120)
-                tmp = CACHE / f"{mid}.pdf"; CACHE.mkdir(parents=True, exist_ok=True); tmp.write_bytes(pdf)
+                tmp = CACHE / u.rsplit("/", 1)[1]; CACHE.mkdir(parents=True, exist_ok=True); tmp.write_bytes(get(u, raw=True, timeout=180))
                 stem = out / f"{dow}-{n}"
-                subprocess.run(["pdftoppm", "-png", "-r", "110", "-singlefile", "-scale-to", "2600", str(tmp), str(stem)], check=True)
-                log(f"   chart {dow}-{n} ({mid}) → {stem.name}.png {stem.with_suffix('.png').stat().st_size//1024} KB")
+                subprocess.run(["pdftoppm", "-png", "-r", "120", "-singlefile", "-scale-to", "2600", str(tmp), str(stem)], check=True)
+                log(f"   chart {dow}-{n} → {stem.name}.png {stem.with_suffix('.png').stat().st_size//1024} KB")
             except Exception as e:
-                log(f"   ! chart {dow}/{mid}: {e}")
+                log(f"   ! chart {u}: {e}")
     idx = {}
-    for f in sorted(out.glob("*.png")):
-        idx.setdefault(f.stem.rsplit("-", 1)[0], []).append(f"data/charts/{f.name}")
+    for f in sorted(out.glob("*.png")): idx.setdefault(f.stem.rsplit("-", 1)[0], []).append(f"data/charts/{f.name}")
     write(out / "index.json", idx)
+
+
+# ---------------------------------------------------------------- 3d. contour fallback: LakeFinder KML (mapserver)
+def contours_kml(dows):
+    import xml.etree.ElementTree as ET
+    log("3d) Contour fallback via LakeFinder KML…")
+    ns = {"k": "http://www.opengis.net/kml/2.2"}
+    for dow in dows:
+        if (DATA / "lakes" / f"{dow}.contours.json").exists(): continue
+        try:
+            root = ET.fromstring(get(LAKEFINDER_KML.format(dow=dow), raw=True, timeout=120))
+        except Exception as e:
+            log(f"   ! {dow}: {str(e)[-80:]}"); continue
+        lines, outline = [], []
+        for pm in root.iter("{http://www.opengis.net/kml/2.2}Placemark"):
+            name = (pm.findtext("k:name", default="", namespaces=ns) or "").strip()
+            for ls in pm.iter("{http://www.opengis.net/kml/2.2}LineString"):
+                m = re.match(r"(\d+)\s*ft", name)
+                coords = [[float(a) for a in c.split(",")[:2]] for c in (ls.findtext("k:coordinates", default="", namespaces=ns) or "").split()]
+                if m and len(coords) > 1: lines.append({"type": "Feature", "properties": {"depth": int(m.group(1))}, "geometry": {"type": "LineString", "coordinates": coords}})
+            for pg in pm.iter("{http://www.opengis.net/kml/2.2}Polygon"):
+                ring = [[float(a) for a in c.split(",")[:2]] for c in (pg.findtext(".//k:coordinates", default="", namespaces=ns) or "").split()]
+                if len(ring) > 3: outline.append({"type": "Feature", "properties": {}, "geometry": {"type": "Polygon", "coordinates": [ring]}})
+        if lines: write(DATA / "lakes" / f"{dow}.contours.json", {"type": "FeatureCollection", "features": lines})
+        if outline and not (DATA / "lakes" / f"{dow}.outline.json").exists(): write(DATA / "lakes" / f"{dow}.outline.json", {"type": "FeatureCollection", "features": outline})
+        log(f"   {dow}: {len(lines)} contour lines, {len(outline)} outline polygons")
 
 
 # ---------------------------------------------------------------- 4. state records
@@ -347,8 +401,13 @@ def records():
                     row = dict(zip(hdr, r))
                     fish = row.get("fish") or row.get("species")
                     if not fish: continue
-                    if " caught " in fish:  # strip photo caption glued onto the name
-                        fish = re.match(r"^([^,]+,\s?\S+)", fish).group(1) if "," in fish else fish.split()[0]
+                    if " caught " in fish:  # strip photo caption glued onto the name ("Bass, Rock Rock bass caught …")
+                        words, keep, seen = fish.split(" caught ")[0].split(), [], set()
+                        for w in words:
+                            k = w.strip(",").lower()
+                            if k in seen: break
+                            seen.add(k); keep.append(w)
+                        fish = " ".join(keep).rstrip(",")
                     if "," in fish and " x " not in fish:  # "Pike, Northern" → "Northern pike"
                         a_, b_ = [x.strip() for x in fish.split(",", 1)]
                         if b_ and " " not in a_: fish = f"{b_} {a_.lower()}"
@@ -398,7 +457,12 @@ def main():
         species[d] = {"d": (rec["survey"] or {}).get("date"), "s": [[s["code"], num(s["cpue"]), num(s["avgWtLb"])] for s in (rec["survey"] or {}).get("species", [])]}
         if d in by and rec.get("maxDepthFt"): by[d]["maxDepthFt"] = rec["maxDepthFt"]
 
-    if a.contours: contours(a.lakes, by)
+    if a.contours:
+        contours(a.lakes, by)
+        try:
+            contours_kml(a.lakes)
+        except Exception as e:
+            log(f"   ! KML fallback failed: {e}")
     try:
         lake_charts(a.lakes)
     except Exception as e:
