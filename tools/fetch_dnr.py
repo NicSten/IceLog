@@ -35,6 +35,12 @@ LAKEFINDER = "https://maps.dnr.state.mn.us/cgi-bin/lakefinder/detail.cgi?type=la
 BATHY_REST = f"{AGS}/water_lake_bathymetry/MapServer"   # per-lake query, no giant download
 BATHY_BASE = "https://resources.gisdata.mn.gov/pub/gdrs/data/pub/us_mn_state_dnr/water_lake_bathymetry/"
 BATHY_ZIPS = [BATHY_BASE + f for f in ("gpkg_water_lake_bathymetry.zip", "fgdb_water_lake_bathymetry.zip", "shp_water_lake_bathymetry.zip")]
+LAKEFINDER_SEARCH = "https://maps.dnr.state.mn.us/cgi-bin/lakefinder_json.cgi"   # per-county search → map ids
+LAKEMAP_PATTERNS = [  # scanned DNR depth charts; the script tests these and logs which one works
+    "https://files.dnr.state.mn.us/lakefind/data/lakemaps/{id}.pdf",
+    "https://files.dnr.state.mn.us/lakefind/data/lakemaps/{idl}.pdf",
+    "https://files.dnr.state.mn.us/lakefind/data/lakemaps/{id}.PDF",
+]
 TIGER = "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer"
 RECORD_PAGES = {
     "certified": "https://www.dnr.state.mn.us/fishing/certified-weight.html",
@@ -255,6 +261,62 @@ def contours(dows, index_by_dow):
         write(DATA / "lakes" / f"{dow}.contours.json", json.loads(out.to_json()))
 
 
+# ---------------------------------------------------------------- 3c. scanned DNR depth charts (the LakeFinder "Lake depth map" PDFs)
+def _head_ok(url):
+    try:
+        req = urllib.request.Request(url, headers=UA, method="HEAD")
+        with urllib.request.urlopen(req, timeout=30) as r: return r.status == 200 and "pdf" in (r.headers.get("Content-Type") or "pdf").lower()
+    except Exception: return False
+
+
+def lake_charts(chart_dows):
+    log("3c) DNR scanned depth charts…")
+    maps, sample_logged, pattern = {}, False, None
+    for cty in range(1, 88):
+        try:
+            j = get(LAKEFINDER_SEARCH, {"county": cty}, timeout=60)
+        except Exception as e:
+            log(f"   ! county {cty}: {e}"); continue
+        lakes = j.get("results", j.get("result", j)) if isinstance(j, dict) else j
+        if isinstance(lakes, dict): lakes = lakes.get("lakes") or list(lakes.values())
+        for lk in lakes or []:
+            if not isinstance(lk, dict): continue
+            if not sample_logged: log(f"   sample record keys: {list(lk.keys())} → mapid={lk.get('mapid')!r}"); sample_logged = True
+            dow = str(lk.get("id") or lk.get("dowNumber") or "").zfill(8)
+            ids = lk.get("mapid") or lk.get("mapIds") or []
+            if isinstance(ids, str): ids = [ids]
+            if dow.strip("0") and ids: maps[dow] = [str(i) for i in ids if i]
+        time.sleep(0.2)
+    log(f"   {len(maps)} lakes have a scanned chart id")
+    if not maps: return
+    # figure out the URL pattern once, using a lake we know has a map
+    probe_dow, probe_ids = next(iter(maps.items()))
+    for pat in LAKEMAP_PATTERNS:
+        if _head_ok(pat.format(id=probe_ids[0], idl=probe_ids[0].lower())): pattern = pat; break
+    if not pattern:
+        log(f"   ! none of the PDF URL patterns worked for map id {probe_ids[0]} — update LAKEMAP_PATTERNS"); write(DATA / "lakemaps.json", {"pattern": None, "ids": maps}); return
+    log(f"   chart URL pattern: {pattern}")
+    write(DATA / "lakemaps.json", {"pattern": pattern, "ids": maps})
+    # render charts for your main lakes to PNG so the app can show them offline (needs pdftoppm / poppler-utils)
+    import shutil, subprocess
+    if not shutil.which("pdftoppm"): log("   skip PNG render: pdftoppm not installed"); return
+    out = DATA / "charts"; out.mkdir(parents=True, exist_ok=True)
+    for dow in chart_dows:
+        for n, mid in enumerate(maps.get(dow, [])[:4]):
+            try:
+                pdf = get(pattern.format(id=mid, idl=mid.lower()), raw=True, timeout=120)
+                tmp = CACHE / f"{mid}.pdf"; CACHE.mkdir(parents=True, exist_ok=True); tmp.write_bytes(pdf)
+                stem = out / f"{dow}-{n}"
+                subprocess.run(["pdftoppm", "-png", "-r", "110", "-singlefile", "-scale-to", "2600", str(tmp), str(stem)], check=True)
+                log(f"   chart {dow}-{n} ({mid}) → {stem.name}.png {stem.with_suffix('.png').stat().st_size//1024} KB")
+            except Exception as e:
+                log(f"   ! chart {dow}/{mid}: {e}")
+    idx = {}
+    for f in sorted(out.glob("*.png")):
+        idx.setdefault(f.stem.rsplit("-", 1)[0], []).append(f"data/charts/{f.name}")
+    write(out / "index.json", idx)
+
+
 # ---------------------------------------------------------------- 4. state records
 class _Tables(html.parser.HTMLParser):
     def __init__(self):
@@ -336,6 +398,18 @@ def main():
         species[d] = {"d": (rec["survey"] or {}).get("date"), "s": [[s["code"], num(s["cpue"]), num(s["avgWtLb"])] for s in (rec["survey"] or {}).get("species", [])]}
         if d in by and rec.get("maxDepthFt"): by[d]["maxDepthFt"] = rec["maxDepthFt"]
 
+    if a.contours: contours(a.lakes, by)
+    try:
+        lake_charts(a.lakes)
+    except Exception as e:
+        log(f"   ! charts step failed: {e}")
+    for d in species:
+        if d in by: by[d]["hasSurvey"] = True
+    if idx: write(DATA / "lakes-index.json", sorted(by.values(), key=lambda r: r["name"]))
+    if species: write(sp_path, species)
+    records()
+    red_lake_boundary()
+    (DATA / "fetch-log.txt").write_text("\n".join(LOG) + "\n")   # quick stuff done — save progress
     if a.all_surveys:
         todo = [d for d in by if d not in a.lakes]
         log(f"2b) Species summary for {len(todo)} more lakes (throttled)…")
@@ -350,13 +424,11 @@ def main():
             if fails > 200 and fails > i * 0.8: log("   ! mostly failing — LakeFinder endpoint may have changed; stopping"); break
             time.sleep(0.4)
 
-    if a.contours: contours(a.lakes, by)
-    for d in species:
-        if d in by: by[d]["hasSurvey"] = True
-    if idx: write(DATA / "lakes-index.json", sorted(by.values(), key=lambda r: r["name"]))
-    if species: write(sp_path, species)
-    records()
-    red_lake_boundary()
+    if a.all_surveys:
+        for d in species:
+            if d in by: by[d]["hasSurvey"] = True
+        if idx: write(DATA / "lakes-index.json", sorted(by.values(), key=lambda r: r["name"]))
+        if species: write(sp_path, species)
     log(f"Done in {(time.time()-t0)/60:.1f} min.")
 
 

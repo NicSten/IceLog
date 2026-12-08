@@ -71,6 +71,7 @@
       </div>
       <div style="position:fixed;right:10px;bottom:86px;z-index:500;display:flex;flex-direction:column;gap:8px">
         <a class="btn" href="#explore" title="Explore MN lakes" style="text-decoration:none;text-align:center">MN</a>
+        <button class="btn" id="bChart" title="DNR depth chart">📄</button>
         <button class="btn" id="bFollow" title="Follow me">◎</button>
         <button class="btn" id="bLayers" title="Layers">▤</button>
         <button class="btn" id="bOffline" title="Save area offline">⤓</button>
@@ -166,6 +167,7 @@
       }
       map.on('dragstart', () => { follow = false; IL.$('#bFollow').style.color = ''; });
       IL.$('#bFollow').onclick = () => { follow = true; IL.$('#bFollow').style.color = 'var(--ice)'; if (IL.state.lastFix) map.panTo([IL.state.lastFix.lat, IL.state.lastFix.lon]); };
+      IL.$('#bChart').onclick = () => IL.openChart(lake.dow || lake.id, lake.name);
       IL.$('#bLayers').onclick = () => { if (layerCtl) layerCtl.style.display = layerCtl.style.display === 'none' ? 'block' : 'none'; };
       IL.$('#bOffline').onclick = () => {
         const name = Object.keys(bases).find((k) => map.hasLayer(bases[k])), src = TILE_SOURCES[name];

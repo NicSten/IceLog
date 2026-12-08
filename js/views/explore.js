@@ -90,7 +90,8 @@
             <div class="it"><div class="main"><b>${mp.icon} Majors ${majors.map((w) => IL.fmtTime(w.center)).join(' & ') || '—'}</b><span>${mp.name} · moon day ${ds.score} ${ds.label}</span></div></div>
           </div>
           ${stateRecs.length ? `<h3 style="margin-top:14px">MN records for fish here</h3><div class="list">${stateRecs.map((r) => `<div class="it">${IL.spIcon(r.s)}<div class="main"><b>${fmtRec(r)}${r.verify ? ' *' : ''}</b><span>${IL.esc(r.fish)} · ${IL.esc(r.place || '')}${r.date ? ', ' + IL.esc(r.date) : ''}</span></div></div>`).join('')}</div>` : ''}
-          <div class="grid2" style="margin-top:12px"><button class="btn pri" id="xplan">Plan a trip here</button><button class="btn" id="xinfo">Lake details</button></div>
+          <button class="btn full" id="xchart" style="margin-top:12px">📄 DNR depth chart</button>
+          <div class="grid2" style="margin-top:8px"><button class="btn pri" id="xplan">Plan a trip here</button><button class="btn" id="xinfo">Lake details</button></div>
           <a class="sm ice" style="display:block;margin-top:10px" href="https://www.dnr.state.mn.us/lakefind/lake.html?id=${l.dow}" target="_blank" rel="noopener">Open in DNR LakeFinder ↗</a>`;
         IL.$('#xclose').onclick = () => { sheet.style.display = 'none'; st.open = null; clearSel(); if (before) map.setView(before.c, before.z); };
         IL.$('#xgrab').onclick = () => sheet.classList.toggle('full');
@@ -108,6 +109,8 @@
         const ensure = async () => { if (!(await IL.db.get('lakes', l.dow)) && !(await IL.db.all('lakes')).some((x) => x.dow === l.dow)) await IL.db.put('lakes', { id: l.dow, dow: l.dow, name: l.name, county: l.county, lat: l.lat, lon: l.lon }); return (await IL.db.all('lakes')).find((x) => x.dow === l.dow); };
         IL.$('#xplan').onclick = async () => { const rec = await ensure(); IL.state.plan = { lakeId: rec.id, species: spHere[0] && ['walleye', 'perch', 'crappie', 'sunfish', 'pike', 'eelpout'].includes(spHere[0]) ? spHere[0] : 'walleye' }; IL.go('plan'); };
         IL.$('#xinfo').onclick = () => { IL.state.lakeDow = l.dow; IL.go('lake'); };
+        IL.$('#xchart').onclick = () => IL.openChart(l.dow, l.name);
+        IL.lakes.chart(l.dow).then((c) => { const b = IL.$('#xchart'); if (b && !c.pngs.length && !c.pdfs.length && !window.IL_BUNDLED) { b.textContent = 'No scanned DNR chart for this lake'; b.disabled = true; b.style.opacity = .5; } else if (b && c.pngs.length) b.textContent = '📄 DNR depth chart · offline'; });
       };
 
       IL.$('#xf').onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; st.filter = st.filter === b.dataset.f ? null : b.dataset.f; IL.$$('#xf .chip').forEach((c) => c.classList.toggle('on', c.dataset.f === st.filter)); draw(); };

@@ -108,3 +108,23 @@
     async record(sessionId) { IL.gps.track = (await IL.db.get('tracks', 'trk-' + sessionId)) || { id: 'trk-' + sessionId, sessionId, points: [] }; IL.gps.start(); },
   };
 })(window.IL);
+
+/* DNR scanned depth charts (LakeFinder "Lake depth map" PDFs). data/lakemaps.json = {pattern, ids:{dow:[mapid]}},
+   data/charts/index.json = {dow:[png...]} for charts the workflow rendered for offline use. */
+(function (IL) {
+  let maps = null, local = null;
+  const j = async (u) => { try { const r = await fetch(u); return r.ok ? r.json() : null; } catch (e) { return null; } };
+  IL.lakes.chart = async (dow) => {
+    if (window.IL_BUNDLED) return { pngs: [], pdfs: [] };
+    maps ||= (await j('data/lakemaps.json')) || { ids: {} };
+    local ||= (await j('data/charts/index.json')) || {};
+    const ids = maps.ids?.[dow] || [];
+    return { pngs: local[dow] || [], pdfs: maps.pattern ? ids.map((id) => maps.pattern.replace('{id}', id).replace('{idl}', id.toLowerCase())) : [] };
+  };
+})(window.IL);
+// warm the offline cache with every chart the workflow rendered (a few MB) so they open on the ice with no signal
+IL.lakes.prefetchCharts = async () => {
+  if (window.IL_BUNDLED || !navigator.onLine) return;
+  try { const r = await fetch('data/charts/index.json'); if (!r.ok) return; const idx = await r.json();
+    for (const f of Object.values(idx).flat()) await fetch(f).catch(() => {}); } catch (e) {}
+};

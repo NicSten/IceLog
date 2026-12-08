@@ -37,9 +37,11 @@
         ${(info.notes || []).length ? `<div class="card"><h3>Notes</h3><div class="list">${info.notes.map((n) => `<div class="it"><div class="main sm">${IL.esc(n)}</div></div>`).join('')}</div></div>` : ''}
         <div class="card"><h3>Links</h3><div class="list">${Object.entries(info.links || {}).map(([k, u]) => `<div class="it"><div class="main"><a class="ice" href="${IL.esc(u)}" target="_blank" rel="noopener">${k === 'lakefinder' ? 'DNR LakeFinder page' : k === 'regs' ? 'DNR special regulations' : IL.esc(k)}</a><span>${IL.esc(u)}</span></div></div>`).join('')}</div></div>
         <p class="sm faint">Source: ${info.source === 'seed' ? 'built-in seed (hand-entered from DNR, Dec 2026)' : info.source === 'index' ? 'DNR lake index + survey summary' : 'MN DNR, fetched ' + IL.esc(info.fetchedAt || '')}.</p>
+        <button class="btn full" id="lchart" style="margin-bottom:10px">📄 DNR depth chart</button>
         <a class="btn full" href="#explore" id="onmap" style="display:block;text-align:center;text-decoration:none;margin-bottom:20px">See on statewide map</a>` : ''}
       </div>`;
 
+      IL.$('#lchart') && (IL.$('#lchart').onclick = () => IL.openChart(dow, info.name));
       IL.$('#onmap') && (IL.$('#onmap').onclick = () => { IL.state.exploreOpen = dow; });
       IL.$('#q').oninput = (e) => {
         IL.$('#res').innerHTML = IL.lakes.search(e.target.value).map((l) => `<div class="it" data-dow="${l.dow}" style="cursor:pointer"><div class="main"><b>${IL.esc(l.name)}</b><span>${IL.esc(l.county || '')} · DOW ${l.dow}${l.acres ? ' · ' + Math.round(l.acres).toLocaleString() + ' ac' : ''}</span></div><div class="r">›</div></div>`).join('');
