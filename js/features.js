@@ -32,6 +32,7 @@
       nearMe: true, surveyedFilter: true, planTrip: true /* Explore → Plan a trip here */, lakeDetails: false, access_list: false,
       // ---- Plan ----
       gearLink: false,      // "Open gear checklist" (lives in More)
+      biteScience: true,    // 🔬 How the bite score works (explainer under "Why this score")
     },
   };
   IL.feat = (k) => IL.FEATURES.on[k] !== false;                       // unknown keys = on

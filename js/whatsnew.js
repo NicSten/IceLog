@@ -3,8 +3,16 @@
    RELEASE CHECKLIST: bump IL.VERSION here AND VERSION in sw.js ('icelog-v' + same number), and add an entry on top.
    build.py refuses to build if they don't match. */
 (function (IL) {
-  IL.VERSION = '0.10.0';
+  IL.VERSION = '0.11.0';
   IL.CHANGELOG = [
+    {
+      v: '0.11.0', date: '2026-12-08', title: 'The math behind the bite score',
+      items: [
+        ['🧮', 'See the math', 'Plan → tap a day → “Why this score” now shows the sum, e.g. 50 + 15 + 8 − 6 = 67.'],
+        ['🔬', 'How it works', 'Just below that, “How the bite score works” explains every factor (pressure, light, temperature swings, snow, moon), the points each one is worth, the science behind it and how solid that science is.'],
+        ['🧊', 'Ice & comfort explained', 'The same section covers how best times, the comfort rating and the ice-thickness estimate are worked out, and what the score can’t know.'],
+      ],
+    },
     {
       v: '0.10.0', date: '2026-12-08', title: 'Forecast & bite outlook are back',
       items: [
