@@ -163,3 +163,6 @@ a.btn.pri{color:#04121d}
 .mapui.look .tool{display:none!important}
 .mapui.look .topcard{padding:7px 12px!important;border-radius:22px}
 #bMode{line-height:1.05}
+/* What's new popup */
+.modal{position:fixed;inset:0;z-index:2000;background:#050a10cc;display:flex;align-items:flex-end;justify-content:center;padding:12px 12px calc(84px + env(safe-area-inset-bottom))}
+.modalcard{width:100%;max-width:520px;margin:0;background:#152130;box-shadow:0 10px 40px #000a}

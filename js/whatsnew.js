@@ -1,0 +1,78 @@
+/* What's new — one entry per release, newest first. Shown once as a popup the first time the app opens after an update,
+   and any time under More → What's new.
+   RELEASE CHECKLIST: bump IL.VERSION here AND VERSION in sw.js ('icelog-v' + same number), and add an entry on top.
+   build.py refuses to build if they don't match. */
+(function (IL) {
+  IL.VERSION = '0.8.0';
+  IL.CHANGELOG = [
+    {
+      v: '0.8.0', date: '2026-12-08', title: 'Alerts, ice hazards, sharing & a cleaner map',
+      items: [
+        ['🗺', 'Cleaner map', 'Opens in Look mode: just the map, ◎ to center on you. Tap ⚙ Tools for every button. It remembers which you used.'],
+        ['🔔', 'Alerts', 'On Ice → Alerts: keep the screen on, tip-up check alarm (15–45 min), and a vehicle-move timer (2 h). Buzz, beep and notification.'],
+        ['⚠', 'Ice hazards', 'Map → Tools → + Waypoint → Ice hazard. Trace pressure ridges and cracks, mark thin ice. Marks fade over 2 weeks, you get a buzz when you walk up on one, and navigation warns if your line crosses one.'],
+        ['⤴', 'Share spots', 'Tap ⤴ on any pin to text it. It opens in IceLog, or in Google Maps for anyone without the app.'],
+        ['📁', 'GPX / KML', 'More → Share & import: export a lake for Garmin/onX/Navionics, or import their files. Points land on the right lake and duplicates are skipped.'],
+        ['🆕', 'What’s new', 'This screen. It shows up once after each update; find it again under More.'],
+      ],
+    },
+    {
+      v: '0.7.0', date: '2026-12-08', title: 'Depth charts for every lake',
+      items: [
+        ['📄', 'DNR charts everywhere', 'Scanned DNR depth charts are found for every lake that has one, saved for offline, and laid over the GPS map.'],
+        ['🔎', 'Better lake search', 'Ranked by name match, then size (Mille Lacs is no longer buried under county matches).'],
+        ['🗺', 'Explore → map', 'Opening a lake from Explore shows the whole lake first. Tap ◎ to follow your GPS.'],
+        ['⚡', 'Faster data updates', 'The DNR data job only fetches what’s missing, so updates take minutes, not hours.'],
+      ],
+    },
+    {
+      v: '0.5.0', date: '2026-12-08', title: 'Map tools',
+      items: [
+        ['⇕', 'Depth range', 'Light up every spot between two depths. “Match this hole” finds more water like where you’re sitting.'],
+        ['➤', 'Navigate', 'Tap any pin → Navigate for an arrow, distance and a buzz when you arrive. Tap “to truck” to head back.'],
+        ['📏', 'Measure', 'Tap two points for distance and bearing.'],
+        ['⚓', 'Public accesses', 'All ~3,000 DNR water accesses on the map and on each lake in Explore.'],
+        ['🛰', 'Recent satellite', 'NASA Sentinel-2/Landsat images by date, to see ice-up and open water.'],
+        ['▶', 'Past trips', 'More → Past trips: replay any day on the map with catches popping up in order.'],
+        ['📍', 'Lakes near me', 'Explore ranks lakes within 25/50/100 mi by DNR catch rate for your species.'],
+      ],
+    },
+    {
+      v: '0.4.0', date: '2026-12-07', title: 'Trip planner & lake explorer',
+      items: [
+        ['📅', 'Trip planner', '16-day bite outlook from weather, pressure and moon.'],
+        ['🔎', 'Explore Minnesota', 'Every DNR lake: species and catch rates, records, depth maps.'],
+      ],
+    },
+  ];
+
+  const card = (e, open = true) => `<div class="card"><h3>${IL.esc(e.title)} <span class="act">v${e.v} · ${IL.fmtDate(e.date + 'T12:00')}</span></h3>
+    ${open ? `<div class="list">${e.items.map(([ic, h, t]) => `<div class="it" style="align-items:flex-start"><div class="sp" style="background:var(--bg2);color:var(--ice)">${ic}</div><div class="main"><b>${IL.esc(h)}</b><span style="white-space:normal">${IL.esc(t)}</span></div></div>`).join('')}</div>` : ''}</div>`;
+
+  IL.views.whatsnew = {
+    async render(el) {
+      el.innerHTML = IL.header('What’s new', `You’re on v${IL.VERSION}`, '<a class="pill" href="#more" style="text-decoration:none">‹ More</a>') +
+        `<div class="wrap">${IL.CHANGELOG.map((e) => card(e)).join('')}</div>`;
+      await IL.db.setting('seenVersion', IL.VERSION);
+    },
+  };
+
+  // after boot: first open on a new version → popup with that release's notes. Brand-new installs skip it.
+  IL.whatsNew = async () => {
+    if (window.IL_BUNDLED) return;                         // single-file preview: no popup
+    const seen = await IL.db.setting('seenVersion');
+    if (seen === IL.VERSION) return;
+    if (!seen && (await IL.db.setting('firstRun'))) return IL.db.setting('seenVersion', IL.VERSION);
+    const e = IL.CHANGELOG[0], m = document.createElement('div');
+    m.className = 'modal';
+    m.innerHTML = `<div class="card modalcard"><div class="sm muted" style="margin-bottom:4px">Updated to v${IL.VERSION}</div><h2 style="margin:0 0 10px">${IL.esc(e.title)}</h2>
+      <div class="list" style="max-height:52vh;overflow:auto">${e.items.map(([ic, h, t]) => `<div class="it" style="align-items:flex-start"><div class="sp" style="background:var(--bg2);color:var(--ice)">${ic}</div><div class="main"><b>${IL.esc(h)}</b><span style="white-space:normal">${IL.esc(t)}</span></div></div>`).join('')}</div>
+      <div class="grid2" style="margin-top:12px"><button class="btn" data-w="all">All updates</button><button class="btn pri" data-w="ok">Got it</button></div></div>`;
+    document.body.appendChild(m);
+    m.onclick = async (ev) => {
+      const b = ev.target.closest('[data-w]'); if (!b && ev.target !== m) return;
+      await IL.db.setting('seenVersion', IL.VERSION); m.remove();    // save first so a quick close/reload can't bring it back
+      if (b?.dataset.w === 'all') IL.go('whatsnew');
+    };
+  };
+})(window.IL);

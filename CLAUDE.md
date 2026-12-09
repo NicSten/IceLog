@@ -1,0 +1,14 @@
+# IceLog — notes for anyone (or any AI) updating this app
+
+Offline ice-fishing PWA, plain JS, no build step. Hosted on GitHub Pages from `main`.
+
+## Every release that changes what the user sees
+1. Add an entry at the top of `IL.CHANGELOG` in `js/whatsnew.js` — plain-language, one line per change, written for Nic on the ice (what it does + where to find it).
+2. Bump `IL.VERSION` in `js/whatsnew.js` and `VERSION` in `sw.js` (`'icelog-v' + same number`).
+3. Run `python3 build.py` — it fails if those three don't match.
+The app shows the new entry once as a popup on first open after the update, and always under More → What's new.
+
+## Other conventions
+- New JS files go in `index.html` (script order matters) and in `SHELL` in `sw.js` so they work offline.
+- Changing `tools/fetch_dnr.py` on `main` triggers the DNR data workflow (incremental, usually minutes).
+- Map: anything that isn't needed for just looking around gets class `tool` so it hides in Look mode.

@@ -114,6 +114,7 @@ window.IL = window.IL || { views: {}, state: {} };
     window.addEventListener('hashchange', IL.render);
     IL.render();
     IL.alerts?.start();
+    IL.whatsNew?.();
     if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !window.IL_BUNDLED) {
       try { navigator.serviceWorker.register('sw.js'); } catch (e) {}
     }
