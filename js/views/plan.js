@@ -3,6 +3,44 @@
   const scoreCls = (s) => (s >= 70 ? 'good' : s >= 55 ? 'ice' : s >= 40 ? 'warn' : 'bad');
   const dayPct = (d) => ((d.getHours() * 60 + d.getMinutes()) / 1440) * 100;
 
+  // "How the bite score works" — mirrors IL.predict.day() and IL.astro.dayScore(); update both together.
+  const science = () => `<details class="card sci" data-f="biteScience"><summary><h3 style="margin:0">🔬 How the bite score works <span class="act">tap to open</span></h3></summary>
+    <p class="sm">Every day starts at <b>50</b>. Each factor below adds or subtracts points, and the total is capped between <b>5 and 95</b>.
+      <b class="good">70+ Great</b> · <b class="ice">55–69 Good</b> · <b class="warn">40–54 Fair</b> · <b class="bad">under 40 Tough</b>.
+      Nothing is learned or guessed by AI: it’s a handful of rules applied to the forecast, so you can always see exactly why a day scored what it did.</p>
+
+    <h4>1 · Barometric pressure <span class="pts">−16 to +15</span></h4>
+    <p class="sm">The app looks at how much pressure changes in the 3 hours before sunrise and before sunset (the two prime feeding windows), averages them, and also checks the 24-hour change at sunset.</p>
+    <table class="sci-t"><tr><td>Rose more than 6 hPa in 24 h (cold front just passed)</td><td class="bad">−16</td></tr>
+      <tr><td>Falling slowly, 0.6–3 hPa per 3 h (weather coming)</td><td class="good">+15</td></tr>
+      <tr><td>Falling fast, 3+ hPa per 3 h</td><td class="good">+6</td></tr>
+      <tr><td>Rising more than 1.5 hPa per 3 h</td><td class="bad">−8</td></tr>
+      <tr><td>Steady</td><td class="good">+6</td></tr></table>
+    <p class="sm faint">Why: fish feel pressure through their swim bladder, but the bigger effect is probably what pressure signals. A falling barometer means clouds, wind and a front on the way. A sharp rise means the front has passed, bringing cold, bright, high-pressure “bluebird” days that anglers widely report as slow. Studies on this are mixed, but it’s the most consistent pattern in angler logs, so it gets the most weight.</p>
+
+    <h4>2 · Light <span class="pts">−6 to +8</span></h4>
+    <p class="sm">Average cloud cover from sunrise to sunset. For <b>walleye, sauger and eelpout</b>: more than 65% cloud → <b class="good">+8</b>. Any species: under 20% cloud <i>and</i> rising pressure → <b class="bad">−6</b>.</p>
+    <p class="sm faint">Why: walleye have a reflective layer behind the retina (the tapetum lucidum, the reason their eyes glow) that makes them strong low-light hunters. Overcast stretches the dawn/dusk bite. Bright sun pushes them deep and tight.</p>
+
+    <h4>3 · Temperature swing <span class="pts">−6</span></h4>
+    <p class="sm">Today’s high is more than 15 °F off yesterday’s → <b class="bad">−6</b>. A big swing is another sign a front is moving through.</p>
+
+    <h4>4 · Snow <span class="pts">−4 to +4</span></h4>
+    <p class="sm">Light snow, 0.2–3″ → <b class="good">+4</b> (dim light, often a good bite). Heavy snow, 3″ or more → <b class="bad">−4</b> (rough travel, slushy ice roads).</p>
+
+    <h4>5 · Moon <span class="pts">about −7 to +8</span></h4>
+    <p class="sm">The moon gets its own 0–100 rating. Up to <b>60</b> comes from how close it is to new or full moon (0 at the quarters). <b>+25</b> if a <i>major</i> period (moon straight overhead or underfoot, a 2-hour window) lands within 75 min of sunrise or sunset. <b>+15</b> for a <i>minor</i> period (moonrise or moonset, a 1-hour window). Then <b>(rating − 50) ÷ 6</b> is added to the bite score.</p>
+    <p class="sm faint">Why so small: solunar theory is popular, but the evidence for it is weak, so it can only nudge a day, never make it. Sun and moon positions are worked out on your phone (no signal needed).</p>
+
+    <h4>Not part of the score</h4>
+    <p class="sm"><b>Best times</b> = dawn (45 min before sunrise to 90 min after) and dusk (90 min before sunset to 45 min after), plus any major moon period in daylight. ★ marks a moon period that overlaps dawn or dusk.<br>
+      <b>Comfort</b> uses the coldest feels-like temperature and the strongest gust: Brutal (below −25 °F or gusts over 40 mph), Rough (below −10 °F or over 30 mph), Cold (below 5 °F), otherwise Nice.<br>
+      <b>Ice outlook</b> uses Stefan’s ice-growth law: thickness = √(start² + 0.25 × FDD) inches. FDD (freezing degree-days) adds up 32 °F minus each day’s average temperature. 0.25 is the rate for snow-covered ice; bare ice grows faster. “Start” is your last reading (clear ice + half the white ice), and days above 34 °F get flagged as thaw.</p>
+
+    <h4>What it doesn’t know</h4>
+    <p class="sm faint">Water clarity, depth and structure, fishing pressure, early- vs late-ice patterns, and how fish actually bit for you. The species you pick only changes the light rule for now. Your own catch log isn’t used yet: raw catch counts are skewed toward whatever weather you fish most, so it needs hours fished under each condition first. Forecasts (Open-Meteo) get unreliable past about 7 days.</p>
+  </details>`;
+
   IL.views.plan = {
     async render(el) {
       const lakes = await IL.db.all('lakes');
@@ -62,7 +100,9 @@
 
         <div class="card"><h3>Why this score</h3><div class="list">${sel.reasons.map((r) => `
           <div class="it"><span class="${r.pts > 0 ? 'good' : 'bad'}" style="font-weight:800;width:36px;text-align:right">${r.pts > 0 ? '+' : ''}${r.pts}</span><div class="main sm">${IL.esc(r.txt)}</div></div>`).join('')}</div>
-          <p class="sm faint" style="margin:8px 0 0">Rule-based: pressure, light, temp swings, snow and (lightly) the moon. Your own patterns are on the Season and Moon screens.</p></div>
+          <div class="mathline">50 ${sel.reasons.map((r) => (r.pts < 0 ? '− ' : '+ ') + Math.abs(r.pts)).join(' ')} = <b>${50 + IL.sum(sel.reasons, (r) => r.pts)}</b>${50 + IL.sum(sel.reasons, (r) => r.pts) !== sel.score ? ` → capped to <b>${sel.score}</b>` : ''}</div>
+          <p class="sm faint" style="margin:8px 0 0">Rule-based: pressure, light, temp swings, snow and (lightly) the moon. See how each one works below.</p></div>
+        ${science()}
 
         <div class="card"><h3>Best times</h3>
           <div class="timeline" style="--sr:${dayPct(sel.sun.rise)}%;--ss:${dayPct(sel.sun.set)}%">
