@@ -12,15 +12,15 @@
       const lakes = idx.filter((l) => l.lat && l.lon);
 
       el.innerHTML = `
-      <div id="xmap" style="position:fixed;inset:0 0 70px 0;background:#0e1d2b"></div>
+      <div id="xmap" style="position:fixed;inset:0 0 var(--navh) 0;background:#0e1d2b"></div>
       <div style="position:fixed;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;z-index:500">
         <div class="card" style="margin:0;padding:10px;background:#152130ee">
           <div class="row"><a class="btn sm" href="#map" style="text-decoration:none">◎ My lake</a><input id="xq" placeholder="Search ${lakes.length.toLocaleString()} lakes" autocomplete="off" style="padding:9px 12px"></div>
-          <div class="chips" id="xf" style="flex-wrap:nowrap;overflow-x:auto;margin-top:8px;gap:6px"><button class="chip ${st.near ? 'on' : ''}" data-near="1" id="xnear" style="min-height:36px;padding:6px 10px;flex:none">📍 ${st.near ? 'Within ' + st.near + ' mi' : 'Near me'}</button><button class="chip ${st.depth ? 'on' : ''}" data-depth="1" style="min-height:36px;padding:6px 10px;flex:none">🗺 Depth map</button>${FILTERS.map((f) => `<button class="chip ${st.filter === f ? 'on' : ''}" data-f="${f}" style="min-height:36px;padding:6px 10px;flex:none">${IL.sp(f).name}</button>`).join('')}</div>
+          <div class="chips" id="xf" style="flex-wrap:nowrap;overflow-x:auto;margin-top:8px;gap:6px"><button class="chip ${st.near ? 'on' : ''}" data-f="nearMe" data-near="1" id="xnear" style="min-height:36px;padding:6px 10px;flex:none">📍 ${st.near ? 'Within ' + st.near + ' mi' : 'Near me'}</button><button class="chip ${st.depth ? 'on' : ''}" data-depth="1" style="min-height:36px;padding:6px 10px;flex:none">🗺 Depth map</button>${FILTERS.map((f) => `<button class="chip ${st.filter === f ? 'on' : ''}" data-f="${f}" style="min-height:36px;padding:6px 10px;flex:none">${IL.sp(f).name}</button>`).join('')}</div>
           <div class="list" id="xres" style="max-height:40vh;overflow:auto"></div>
         </div>
       </div>
-      <div id="xleg" style="position:fixed;left:8px;bottom:80px;z-index:500" class="pill"></div>
+      <div id="xleg" style="position:fixed;left:8px;bottom:calc(var(--navh) + 10px);z-index:500" class="pill"></div>
       <div id="xrank" class="card xsheet" style="display:none;max-height:34vh"></div>
       <div id="xsheet" class="card xsheet" style="display:none"></div>`;
 
@@ -110,8 +110,8 @@
           </div>
           ${stateRecs.length ? `<h3 style="margin-top:14px">MN records for fish here</h3><div class="list">${stateRecs.map((r) => `<div class="it">${IL.spIcon(r.s)}<div class="main"><b>${fmtRec(r)}${r.verify ? ' *' : ''}</b><span>${IL.esc(r.fish)} · ${IL.esc(r.place || '')}${r.date ? ', ' + IL.esc(r.date) : ''}</span></div></div>`).join('')}</div>` : ''}
           <div class="grid2" style="margin-top:12px"><button class="btn" id="xchart">📄 DNR depth chart</button><button class="btn" id="xgps">◎ Open on GPS map</button></div>
-          <div class="grid2" style="margin-top:8px"><button class="btn pri" id="xplan">Plan a trip here</button><button class="btn" id="xinfo">Lake details</button></div>
-          <h3 style="margin-top:14px">Public access</h3><div class="list" id="xacc"><p class="sm muted" style="margin:0">Looking up DNR accesses…</p></div>
+          <div class="grid2" data-f="exploreExtras" style="margin-top:8px"><button class="btn pri" id="xplan">Plan a trip here</button><button class="btn" id="xinfo">Lake details</button></div>
+          <div data-f="access_list"><h3 style="margin-top:14px">Public access</h3><div class="list" id="xacc"><p class="sm muted" style="margin:0">Looking up DNR accesses…</p></div></div>
           <a class="sm ice" style="display:block;margin-top:10px" href="https://www.dnr.state.mn.us/lakefind/lake.html?id=${l.dow}" target="_blank" rel="noopener">Open in DNR LakeFinder ↗</a>`;
         IL.$('#xclose').onclick = () => { sheet.style.display = 'none'; st.open = null; clearSel(); if (before) map.setView(before.c, before.z); draw(); };
         IL.$('#xgrab').onclick = () => sheet.classList.toggle('full');
@@ -126,7 +126,7 @@
         IL.$('#xdepth').innerHTML = contours ? `🗺 DNR depth map · contours to ${cl.maxDepth} ft · saved for offline`
           : contours === null ? `No DNR depth map for this lake${l.dow === '04003501' ? ' (Upper Red was never mapped by DNR)' : ''} — drill holes + log depth to build your own on the Map tab.`
           : window.IL_BUNDLED ? 'Depth maps load from the DNR in the installed app (preview is offline).' : `Couldn't reach the DNR map service — open this lake again with signal.`;
-        IL.lakes.accessFor(l, outline).then((pts) => {
+        if (IL.feat('access_list')) IL.lakes.accessFor(l, outline).then((pts) => {
           if (sel?.group !== group) return;
           (pts || []).forEach((p) => L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', html: '<div class="accpin">⚓</div>', iconSize: [28, 28], iconAnchor: [14, 14] }) }).bindPopup(IL.lakes.accessHtml(p)).addTo(group));
           IL.$('#xacc').innerHTML = pts == null ? `<p class="sm muted" style="margin:0">${window.IL_BUNDLED ? 'Access sites load from the DNR in the installed app.' : 'Couldn’t reach the DNR — open with signal once.'}</p>`

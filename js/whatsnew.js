@@ -3,8 +3,18 @@
    RELEASE CHECKLIST: bump IL.VERSION here AND VERSION in sw.js ('icelog-v' + same number), and add an entry on top.
    build.py refuses to build if they don't match. */
 (function (IL) {
-  IL.VERSION = '0.8.0';
+  IL.VERSION = '0.9.0';
   IL.CHANGELOG = [
+    {
+      v: '0.9.0', date: '2026-12-08', title: 'Just the map, for now',
+      items: [
+        ['🗺', 'Map only', 'The app now opens straight to a full-screen map with no tab bar. Everything else is switched off (not deleted) while the map gets polished.'],
+        ['📄', 'Depth chart overlay', 'Tap 📄 to fade the DNR chart or line it up with the shoreline. ▤ switches satellite / topo and layers.'],
+        ['🔎', 'Change lakes', 'Tap the lake name at the top to search or pick another lake.'],
+        ['✋', 'Fewer buttons', 'Navigate, sharing, holes, waypoints, measuring, satellite dates, depth range and alarms are hidden for now.'],
+        ['🟩', 'Messages on top', 'Pop-up messages now show near the top of the screen instead of hiding under the map buttons.'],
+      ],
+    },
     {
       v: '0.8.0', date: '2026-12-08', title: 'Alerts, ice hazards, sharing & a cleaner map',
       items: [

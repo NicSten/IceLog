@@ -9,7 +9,7 @@
       const c = await IL.lakes.chart(st.dow);
       const pngs = c.pngs, page = Math.min(st.page || 0, Math.max(0, pngs.length - 1));
       el.innerHTML = `
-        <div id="cmap" style="position:fixed;inset:0 0 70px 0;background:#f4f1ea"></div>
+        <div id="cmap" style="position:fixed;inset:0 0 var(--navh) 0;background:#f4f1ea"></div>
         <div style="position:fixed;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;z-index:500" class="card">
           <div class="row between"><div><b>${IL.esc(st.name || 'Lake')}</b><div class="sm muted">DNR depth chart${pngs.length > 1 ? ` · page ${page + 1}/${pngs.length}` : ''}${pngs.length ? ' · saved offline' : ''}</div></div>
             <div class="row">${pngs.length > 1 ? `<button class="btn sm" id="cprev">‹</button><button class="btn sm" id="cnext">›</button>` : ''}<button class="btn sm" id="cback">✕</button></div></div>

@@ -21,6 +21,9 @@ Offline-first ice fishing app for Android (installable PWA). Built for **Upper R
 
 Everything is stored on the phone (IndexedDB). No account, no server. Full design notes in [`SPEC.md`](SPEC.md).
 
+
+> **Right now (v0.9):** the app is stripped down to the map + DNR depth-chart overlay while that part gets polished. Every other feature below is switched off, not removed: see `js/features.js` to turn things back on.
+
 ## Install on your phone
 
 1. Repo → **Settings → Pages** → Source: *Deploy from a branch* → Branch `main`, folder `/ (root)` → Save.

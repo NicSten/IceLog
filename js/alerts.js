@@ -49,6 +49,7 @@
 
   // ---------- the clock: tip-ups + vehicle ----------
   A.tick = async () => {
+    if (!IL.feat('alerts')) return;
     const sid = await IL.db.setting('activeSession'); if (!sid) return;
     const s = await IL.db.get('sessions', sid); if (!s) return;
     const now = Date.now(), tipMin = (await IL.db.setting('tipupMin')) || A.TIPUP_MIN;
@@ -68,6 +69,7 @@
   let hz = null, hzAt = 0;
   A.refreshHazards = () => { hz = null; };
   IL.on('gps', async (f) => {
+    if (!IL.feat('alerts')) return;
     if (!hz || Date.now() - hzAt > 60e3) { hz = (await IL.db.all('waypoints')).filter((w) => w.kind === 'hazard' && IL.hazards.fresh(w)); hzAt = Date.now(); }
     for (const h of hz) {
       if (Date.now() - (h.seenAt || h.at || 0) < 180e3) continue;     // you just marked it standing there
@@ -79,7 +81,7 @@
 
   A.start = async () => {
     setInterval(A.tick, 20000);
-    if ((await IL.db.setting('activeSession')) && (await IL.db.setting('keepAwake'))) { A.want = true; A.request(); }
+    if (IL.feat('alerts') && (await IL.db.setting('activeSession')) && (await IL.db.setting('keepAwake'))) { A.want = true; A.request(); }
   };
 })(window.IL);
 
