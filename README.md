@@ -9,6 +9,9 @@ Offline-first ice fishing app for Android (installable PWA). Built for **Upper R
   - **📏 Measure** — tap two points for distance + bearing
   - **⚓ Public access** — DNR water access sites around the lake
   - **🛰 Recent satellite** — NASA Sentinel-2 / Landsat (30 m) and VIIRS daily imagery by date, to check ice-up and open water. Free, no key; saved offline with ⤓
+- **Alerts** (On Ice) — keep the screen on, tip-up check alarm (15–45 min), vehicle-move timer (2 h, warns at 1 h 50), ice-hazard proximity alarm. Buzz + beep + notification; they work on any screen but only while the app is awake, so leave *Keep screen on* on and dim instead of locking
+  - **⚠ Ice hazards** (Map → + Waypoint) — pressure ridges, cracks, thin ice, open water, slush; trace lines by tapping along them. Marks fade over 2 weeks (*Still there* refreshes), and the nav card warns if your straight line crosses one
+- **Share & import** — ⤴ on any map pin sends a link (opens in IceLog, or Google Maps for friends without it); More → *Share & import* exports a lake as GPX (Garmin, onX, Navionics, Google Earth) and imports GPX/KML — points are filed under whichever lake they're on, duplicates skipped
 - **Past trips** (More) — every session with its GPS track; tap to replay the day with catches popping up in order
 - **Explore** — 📍 *Near me* (25/50/100 mi) ranks lakes by DNR catch rate for the species you pick, and lists each lake's public accesses
 - **Log** — glove-friendly catch logger with Upper Red's limit check (4 walleye, only 1 over 17")

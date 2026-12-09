@@ -37,6 +37,13 @@
           <div class="list">${regs.map((r) => `<div class="it">${IL.spIcon(r.species)}<div class="main"><b>${IL.sp(r.species).name}: ${r.dailyLimit}/day</b><span>${IL.esc(r.notes || '')}</span></div></div>`).join('')}</div>
           <p class="sm faint" style="margin:8px 0 0">You enter these — the app doesn't ship regs (they change, and special-regs lakes differ). Check the DNR regs book.</p></div>
 
+        <div class="card"><h3>Share &amp; import waypoints</h3>
+          <p class="sm muted" style="margin:0 0 8px">GPX works with Garmin, onX, Navionics and Google Earth. Imported points land on whichever lake they’re on.</p>
+          <select id="gxLake">${(await IL.db.all('lakes')).map((l) => `<option value="${l.id}" ${l.primary ? 'selected' : ''}>${IL.esc(l.name)}</option>`).join('')}</select>
+          <div class="chips" id="gxInc" style="margin:8px 0">${[['waypoints', 'Waypoints', 1], ['spots', 'Spots', 1], ['hazards', 'Hazards', 1], ['holes', 'Hole depths', 0], ['tracks', 'Tracks', 0]].map(([k, l, on]) => `<button class="chip ${on ? 'on' : ''}" data-k="${k}">${l}</button>`).join('')}</div>
+          <div class="grid2"><button class="btn pri" id="gxOut">Export GPX</button><label class="btn" style="text-align:center">Import GPX / KML<input type="file" id="gxIn" accept=".gpx,.kml,.xml,application/gpx+xml,application/vnd.google-earth.kml+xml" hidden></label></div>
+        </div>
+
         <div class="card"><h3>Backup</h3>
           <div class="grid2"><button class="btn" id="exp">Export JSON</button><button class="btn" id="csv">Catches CSV</button></div>
           <label class="btn" style="display:block;text-align:center;margin-top:10px">Import JSON<input type="file" id="imp" accept=".json" hidden></label>
@@ -47,10 +54,23 @@
 
         <div class="card"><h3>Coming later</h3><div class="list">${[
           ['BLE tip-up flag sensor', 'ESP32-C3 + hall switch → Web Bluetooth push'], ['Shanty node', 'BME280 + CO sensor: inside temp, local barometer, CO alarm'],
-          ['Vehicle move timer', 'DNR: move parked vehicles every 2 h'], ['Heater / propane log', 'Tank hours + CO detector check'], ['Photos', 'Bump-board shot on each catch']]
+['Heater / propane log', 'Tank hours + CO detector check'], ['Photos', 'Bump-board shot on each catch']]
           .map(([a, b]) => `<div class="it"><div class="main"><b>${a}</b><span>${b}</span></div></div>`).join('')}</div></div>
       </div>`;
 
+      IL.$('#gxInc').onclick = (e) => { const b = e.target.closest('.chip'); if (b) b.classList.toggle('on'); };
+      IL.$('#gxOut').onclick = async () => {
+        const inc = Object.fromEntries(IL.$$('#gxInc .chip').map((c) => [c.dataset.k, c.classList.contains('on')]));
+        const g = await IL.share.gpx(IL.$('#gxLake').value, inc);
+        if (!g.count) return IL.toast('Nothing on that lake to export yet');
+        const how = await IL.share.sendFile(g.name, g.text); if (how !== 'cancelled') IL.toast(`${g.count} items ${how}`);
+      };
+      IL.$('#gxIn').onchange = async (e) => {
+        const f = e.target.files[0]; if (!f) return;
+        try { IL.state.importItems = IL.share.parse(await f.text()); IL.state.importName = f.name; IL.state.importSrc = 'file'; IL.go('import'); }
+        catch (err) { IL.toast('Couldn’t read that file — is it GPX or KML?'); }
+        e.target.value = '';
+      };
       IL.$('#gear').onclick = async (e) => { const it = e.target.closest('.it'); if (!it) return; const g = gear.find((x) => x.id === it.dataset.id); g.checked = !g.checked; await IL.db.put('gear', g); IL.render(); };
       IL.$('#gearReset').onclick = async () => { for (const g of gear) { g.checked = false; await IL.db.put('gear', g); } IL.render(); };
       const dl = (name, text, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); };

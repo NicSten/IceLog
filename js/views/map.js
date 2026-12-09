@@ -62,7 +62,7 @@
     const i = pts.findIndex((p) => p[2] > t), a = pts[i - 1], b = pts[i], f = (t - a[2]) / (b[2] - a[2] || 1);
     return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, t];
   };
-  const navBtn = (name, lat, lon) => `<button class="btn sm pri" style="margin-top:8px;width:100%" data-nav="${lat},${lon}" data-name="${IL.esc(name)}">➤ Navigate here</button>`;
+  const navBtn = (name, lat, lon, kind = 'spot') => `<div class="row" style="gap:6px;margin-top:8px"><button class="btn sm pri" style="flex:1" data-nav="${lat},${lon}" data-name="${IL.esc(name)}">➤ Navigate here</button><button class="btn sm" title="Share" data-share="${lat},${lon}" data-name="${IL.esc(name)}" data-kind="${kind}">⤴</button></div>`;
 
   IL.views.map = {
     async render(el) {
@@ -160,7 +160,7 @@
       overlays['Public access'] = accessLayer.addTo(map);
       IL.lakes.accessFor(lake, outl).then((pts) => (pts || []).forEach((p) =>
         L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', html: '<div class="accpin">⚓</div>', iconSize: [28, 28], iconAnchor: [14, 14] }) })
-          .bindPopup(IL.lakes.accessHtml(p) + navBtn(p.name.replace(/ Public Water Access Site$/i, ''), p.lat, p.lon)).addTo(accessLayer)));
+          .bindPopup(IL.lakes.accessHtml(p) + navBtn(p.name.replace(/ Public Water Access Site$/i, ''), p.lat, p.lon, 'access')).addTo(accessLayer)));
       // --- catches ---
       const catchLayer = L.layerGroup();
       const catchMarkers = catches.map((c) => {
@@ -177,9 +177,21 @@
       overlays['Spots & waypoints'] = L.layerGroup([
         ...spots.filter((s) => s.lakeId === lake.id).map((s) => L.marker([s.lat, s.lon], { icon: pin('★ ' + IL.esc(s.name), '#f2c14e') })
           .bindPopup(`<b>★ ${IL.esc(s.name)}</b><br><span class="sm">${s.depthFt ?? '?'} ft · ${IL.esc(s.structure || '')}</span>${navBtn(s.name, s.lat, s.lon)}`)),
-        ...waypoints.filter((w) => w.lakeId === lake.id).map((w) => { const [ic, col] = WP[w.kind] || WP.spot; return L.marker([w.lat, w.lon], { icon: pin(ic + IL.esc(w.name), col) })
-          .bindPopup(`<b>${ic}${IL.esc(w.name)}</b>${navBtn(w.name, w.lat, w.lon)}<button class="btn sm" style="margin-top:6px;width:100%" data-delwp="${w.id}">Delete</button>`); }),
+        ...waypoints.filter((w) => w.lakeId === lake.id && w.kind !== 'hazard').map((w) => { const [ic, col] = WP[w.kind] || WP.spot; return L.marker([w.lat, w.lon], { icon: pin(ic + IL.esc(w.name), col) })
+          .bindPopup(`<b>${ic}${IL.esc(w.name)}</b>${w.note ? `<br><span class="sm">${IL.esc(w.note)}</span>` : ''}${navBtn(w.name, w.lat, w.lon, w.kind)}<button class="btn sm" style="margin-top:6px;width:100%" data-delwp="${w.id}">Delete</button>`); }),
       ]).addTo(map);
+      // --- ice hazards: fade with age (ice changes daily); 30 d+ only on the "old" layer ---
+      const hazards = waypoints.filter((w) => w.lakeId === lake.id && w.kind === 'hazard');
+      const hazPopup = (h) => `<b>${IL.hazards.type(h)[1]} ${IL.esc(IL.hazards.label(h))}</b><br><span class="sm ${IL.hazards.fresh(h) ? 'warn' : 'muted'}">Seen ${IL.hazards.ageText(h)}${h.line ? ` · ${IL.geo.fmtDist(h.line.reduce((m, p, i) => (i ? m + IL.geo.dist(h.line[i - 1], p) : 0), 0))} long` : ''}</span>${h.note ? `<br><span class="sm">${IL.esc(h.note)}</span>` : ''}
+        <div class="row" style="gap:6px;margin-top:8px"><button class="btn sm pri" style="flex:1" data-seen="${h.id}">Still there</button><button class="btn sm" data-sharewp="${h.id}">⤴</button><button class="btn sm" data-delwp="${h.id}">🗑</button></div>`;
+      const hazDraw = (h) => {
+        const op = IL.hazards.opacity(h), [name, ic] = IL.hazards.type(h), tag = `${ic} ${IL.esc(h.name && h.name !== name ? h.name : name)} · ${IL.hazards.ageText(h).replace(' ago', '')}`;
+        const lbl = L.marker(h.line ? h.line[Math.floor(h.line.length / 2)] : [h.lat, h.lon], { icon: L.divIcon({ className: '', html: `<div class="hzpin" style="opacity:${op}">${tag}</div>` }) }).bindPopup(hazPopup(h));
+        return h.line ? L.layerGroup([L.polyline(h.line, { color: '#ff5468', weight: 6, opacity: op, dashArray: h.htype === 'crack' ? '3 9' : null }).bindPopup(hazPopup(h)), lbl]) : lbl;
+      };
+      overlays['Ice hazards'] = L.layerGroup(hazards.filter((h) => !IL.hazards.old(h)).map(hazDraw)).addTo(map);
+      overlays['Old hazards (30 d+)'] = L.layerGroup(hazards.filter(IL.hazards.old).map(hazDraw));
+      const freshHaz = hazards.filter(IL.hazards.fresh);
       // --- track ---
       let trackLine = null;
       if (track?.points.length) { trackLine = L.polyline(track.points.map((p) => [p[0], p[1]]), { color: '#ff7a2f', weight: 3, dashArray: '2 6' }); overlays[replay ? 'Track' : 'Today’s track'] = trackLine.addTo(map); }
@@ -277,6 +289,9 @@
         IL.$('#navHint').innerHTML = d < ARRIVE_M ? '<b class="good">You’re here</b>'
           : rel == null ? `Head <b>${compass16(brg)}</b> (${Math.round(brg)}°) · arrow is north-up until you move`
           : Math.abs(rel) < 15 ? `Straight ahead · ${compass16(brg)}` : `Turn <b>${rel < 0 ? 'left' : 'right'}</b> ${Math.round(Math.abs(rel))}° · ${compass16(brg)}`;
+        const hit = d > ARRIVE_M && IL.hazards.onRoute(freshHaz, me, to);
+        if (hit) IL.$('#navHint').innerHTML += `<div class="bad" style="margin-top:3px">⚠ Straight line crosses ${IL.esc(IL.hazards.label(hit.h))} in ${IL.geo.fmtDist(hit.at)} — go around</div>`;
+        IL.$('#navCard').style.borderColor = hit ? 'var(--bad)' : 'var(--good)';
         if (d < ARRIVE_M && !arrived) { arrived = true; navigator.vibrate?.([300, 120, 300, 120, 600]); IL.toast(`Arrived · ${nav.name}`); }
         if (d > ARRIVE_M * 2.5) arrived = false;
       };
@@ -284,8 +299,14 @@
       IL.$('#map').addEventListener('click', async (e) => {      // #map is rebuilt each render → no stacked handlers
         const b = e.target.closest('[data-nav]');
         if (b) { const [lat, lon] = b.dataset.nav.split(',').map(Number); setNav({ name: b.dataset.name, lat, lon, lakeId: lake.id }); return; }
+        const sh = e.target.closest('[data-share]');
+        if (sh) { const [lat, lon] = sh.dataset.share.split(',').map(Number); return IL.share.point({ name: sh.dataset.name, lat, lon, kind: sh.dataset.kind }); }
+        const shw = e.target.closest('[data-sharewp]');
+        if (shw) { const w = waypoints.find((x) => x.id === shw.dataset.sharewp); return w && IL.share.point({ ...w, name: IL.hazards.label(w) }); }
+        const seen = e.target.closest('[data-seen]');
+        if (seen) { const w = waypoints.find((x) => x.id === seen.dataset.seen); w.seenAt = Date.now(); await IL.db.put('waypoints', w); IL.emit('waypoints'); IL.toast('Marked as still there today'); return IL.render(); }
         const del = e.target.closest('[data-delwp]');
-        if (del && IL.confirm('Delete this waypoint?')) { await IL.db.del('waypoints', del.dataset.delwp); IL.render(); }
+        if (del && IL.confirm('Delete this?')) { await IL.db.del('waypoints', del.dataset.delwp); IL.emit('waypoints'); IL.render(); }
       });
       if (truck && IL.$('#tTruck')) IL.$('#tTruck').onclick = () => setNav({ name: truck.name, lat: truck.lat, lon: truck.lon, lakeId: lake.id });
       if (nav) setNav(nav);
@@ -344,7 +365,10 @@
         measuring = !measuring; IL.$('#bMeasure').classList.toggle('pri', measuring); mClear();
         if (measuring) { mLine.addTo(map); mDots.addTo(map); IL.toast('Tap two points to measure'); } else { map.removeLayer(mLine); map.removeLayer(mDots); }
       };
+      let drawing = null;                                     // {htype, note, pts} while tracing a ridge/crack
+      const drawLine = L.polyline([], { color: '#ff5468', weight: 6, dashArray: '10 6', interactive: false });
       map.on('click', (e) => {
+        if (drawing) { drawing.pts.push([+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)]); drawLine.setLatLngs(drawing.pts).addTo(map); drawing.redraw(); return; }
         if (!measuring) return;
         if (mPts.length === 2) mClear();
         mPts.push([e.latlng.lat, e.latlng.lng]);
@@ -483,13 +507,45 @@
           });
         draw();
       };
+      const saveWp = async (w) => { await IL.db.put('waypoints', { lakeId: lake.id, at: Date.now(), ...w }); IL.emit('waypoints'); IL.render(); };
+      const hazardSheet = () => {
+        let htype = 'ridge';
+        const draw = () => openSheet(`<h3>Ice hazard <span class="act" id="xs">close</span></h3>
+          <div class="chips" style="gap:6px">${Object.entries(IL.hazards.TYPES).map(([k, [n, ic]]) => `<button class="chip ${k === htype ? 'on' : ''}" data-ht="${k}" style="min-height:38px;padding:6px 10px">${ic} ${n}</button>`).join('')}</div>
+          <input id="hn" placeholder="Note (optional) — e.g. heaved 2 ft, wet" style="margin-top:10px">
+          <div class="grid2" style="margin-top:10px"><button class="btn" data-hpt="1">📍 Mark where I am</button><button class="btn pri" data-hline="1">✎ Trace a line</button></div>
+          <p class="sm faint" style="margin:8px 0 0">Trace ridges and cracks by tapping along them on the map. Marks fade over 2 weeks — tap “Still there” to refresh one.</p>`, async (e) => {
+            const t = e.target.closest('button,[id]'); if (!t) return;
+            if (t.id === 'xs') { sheet.style.display = 'none'; return; }
+            if (t.dataset.ht) { htype = t.dataset.ht; IL.$$('[data-ht]', sheet).forEach((c) => c.classList.toggle('on', c === t)); return; }
+            const note = IL.$('#hn').value.trim() || null, base = { kind: 'hazard', htype, name: IL.hazards.TYPES[htype][0], note, seenAt: Date.now() };
+            if (t.dataset.hpt) { const f = IL.state.lastFix; if (!f) return IL.toast('Waiting for GPS… or trace it on the map'); IL.toast('Hazard saved'); return saveWp({ ...base, lat: f.lat, lon: f.lon }); }
+            if (t.dataset.hline) startDraw(base);
+          });
+        draw();
+      };
+      const startDraw = (base) => {
+        follow = false; drawing = { ...base, pts: [] };
+        if (measuring) IL.$('#bMeasure').click();
+        drawing.redraw = () => openSheet(`<h3>Tracing ${IL.esc(base.name.toLowerCase())}</h3>
+          <p class="sm muted" style="margin:0 0 10px">Tap along it on the map · ${drawing.pts.length} point${drawing.pts.length === 1 ? '' : 's'}${drawing.pts.length > 1 ? ' · ' + IL.geo.fmtDist(drawing.pts.reduce((m, p, i) => (i ? m + IL.geo.dist(drawing.pts[i - 1], p) : 0), 0)) : ''}</p>
+          <div class="grid3"><button class="btn sm" data-dx="cancel">Cancel</button><button class="btn sm" data-dx="undo" ${drawing.pts.length ? '' : 'disabled'}>Undo</button><button class="btn sm pri" data-dx="save" ${drawing.pts.length > 1 ? '' : 'disabled'}>Save</button></div>`, async (e) => {
+            const a = e.target.closest('[data-dx]')?.dataset.dx; if (!a) return;
+            if (a === 'undo') { drawing.pts.pop(); drawLine.setLatLngs(drawing.pts); return drawing.redraw(); }
+            const d = drawing; drawing = null; map.removeLayer(drawLine); sheet.style.display = 'none';
+            if (a === 'save') { const { pts, redraw, ...w } = d; IL.toast('Hazard saved'); saveWp({ ...w, lat: pts[0][0], lon: pts[0][1], line: pts }); }
+          });
+        drawing.redraw();
+      };
       IL.$('#bWp').onclick = () => {
-        const f = IL.state.lastFix; if (!f) return IL.toast('Waiting for GPS…');
         sheet.dataset.k = 'wp';
         openSheet(`<h3>Waypoint <span class="act" id="xs">close</span></h3><input id="wn" placeholder="Name (e.g. Shack, Rock pile)">
-          <div class="chips" style="margin:10px 0">${[['spot', '● Spot'], ['truck', '🛻 Truck'], ['hazard', '⚠ Hazard'], ['shack', '🏠 Shack'], ['access', '🅿 Access / plowed road']].map(([k, l]) => `<button class="chip" data-k="${k}">${l}</button>`).join('')}</div>`, async (e) => {
+          <div class="chips" style="margin:10px 0">${[['spot', '● Spot'], ['truck', '🛻 Truck'], ['hazard', '⚠ Ice hazard…'], ['shack', '🏠 Shack'], ['access', '🅿 Access / plowed road']].map(([k, l]) => `<button class="chip" data-k="${k}">${l}</button>`).join('')}</div>`, async (e) => {
             if (e.target.id === 'xs') sheet.style.display = 'none';
-            if (e.target.dataset.k) { await IL.db.put('waypoints', { lakeId: lake.id, name: IL.$('#wn').value || e.target.textContent.replace(/^\S+ /, ''), kind: e.target.dataset.k, lat: f.lat, lon: f.lon, at: Date.now() }); IL.toast('Waypoint saved'); IL.render(); }
+            const k = e.target.dataset.k; if (!k) return;
+            if (k === 'hazard') return hazardSheet();
+            const f = IL.state.lastFix; if (!f) return IL.toast('Waiting for GPS…');
+            IL.toast('Waypoint saved'); saveWp({ name: IL.$('#wn').value || e.target.textContent.replace(/^\S+ /, ''), kind: k, lat: f.lat, lon: f.lon });
           });
       };
       if (window.IL_BUNDLED) IL.toast('Preview: map tiles + real GPS work in the installed app');

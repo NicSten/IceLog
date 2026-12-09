@@ -113,6 +113,7 @@ window.IL = window.IL || { views: {}, state: {} };
     IL.mountNav();
     window.addEventListener('hashchange', IL.render);
     IL.render();
+    IL.alerts?.start();
     if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !window.IL_BUNDLED) {
       try { navigator.serviceWorker.register('sw.js'); } catch (e) {}
     }

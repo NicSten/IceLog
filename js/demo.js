@@ -116,7 +116,7 @@
 
     // ---- live session on Upper Red, started 2h20m ago ----
     const L = SPOTS[0], liveStart = now - 2.33 * HOUR;
-    sessions.push({ id: 'live', lakeId: 'url', spotId: 's1', startAt: liveStart, endAt: null, party: ['Nic', 'Brother'], shelter: 'Flip-over', holes: 9 });
+    sessions.push({ id: 'live', lakeId: 'url', spotId: 's1', startAt: liveStart, endAt: null, party: ['Nic', 'Brother'], shelter: 'Flip-over', holes: 9, vehicleAt: now - 112 * MIN });
     ice.push({ id: 'ilive', lakeId: 'url', spotId: 's1', at: liveStart + 10 * MIN, clearIn: 14.5, whiteIn: 2, snowIn: 3, notes: 'Checked every 150 yd walking out' });
     const live = (minAgo, species, len, lure, color, method = 'jig', kept = false, depth = 12) =>
       catches.push({ id: IL.uid(), sessionId: 'live', lakeId: 'url', spotId: 's1', species, lengthIn: len, depthFt: depth, method, lure, color, kept, at: now - minAgo * MIN, lat: L.lat, lon: L.lon, conditions: cond(now - minAgo * MIN, L.lat, L.lon) });
@@ -132,7 +132,10 @@
     await IL.db.put('tracks', { id: 'trk-live', sessionId: 'live', points: trk });
     await IL.db.bulk('waypoints', [
       { id: 'w1', lakeId: 'url', name: 'Truck / access', kind: 'truck', lat: a[0], lon: a[1] },
-      { id: 'w2', lakeId: 'url', name: 'Pressure ridge — avoid', kind: 'hazard', lat: 48.172, lon: -94.612 },
+      { id: 'w2', lakeId: 'url', name: 'Pressure ridge', kind: 'hazard', htype: 'ridge', note: 'Heaved ~2 ft, open water on the north side', lat: 48.1745, lon: -94.628, seenAt: Date.now() - 1.5 * 864e5,
+        line: [[48.1745, -94.628], [48.1728, -94.619], [48.1719, -94.612], [48.1706, -94.603], [48.1698, -94.595]] },
+      { id: 'w5', lakeId: 'url', name: 'Thin ice', kind: 'hazard', htype: 'thin', note: 'Spring hole by the creek mouth', lat: 48.1805, lon: -94.598, seenAt: Date.now() - 8 * 864e5 },
+      { id: 'w6', lakeId: 'url', name: 'Crack', kind: 'hazard', htype: 'crack', lat: 48.158, lon: -94.63, seenAt: Date.now() - 40 * 864e5, line: [[48.158, -94.63], [48.1585, -94.61]] },
     ]);
 
     const tipups = [
