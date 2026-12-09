@@ -84,14 +84,16 @@
       let band = (await IL.db.setting(bandKey)) || null;          // {on,min,max}
       let nav = !replay && IL.state.nav?.lakeId === lake.id ? IL.state.nav : null;
 
-      el.innerHTML = `
+      // Look mode = just the map (pan/zoom, locate, Tools). Tools mode = every button. Remembered between visits.
+      let mode = replay ? 'tools' : (await IL.db.setting('mapMode')) || 'look';
+      el.innerHTML = `<div id="mapui" class="mapui ${mode}">
       <div id="map" style="position:fixed;inset:0 0 70px 0;background:#0e1d2b"></div>
       <div style="position:fixed;top:calc(10px + env(safe-area-inset-top));left:10px;right:10px;z-index:500;display:flex;flex-direction:column;gap:8px">
-        <div class="card" style="margin:0;padding:10px 12px;background:#152130ee">
+        <div class="card topcard" style="margin:0;padding:10px 12px;background:#152130ee">
           ${replay ? `<div class="row between"><b>▶ Replay · ${IL.esc(lake.name)}</b><a class="btn sm" href="#trips" style="text-decoration:none">✕ Exit</a></div>
             <div class="sm muted" style="margin-top:4px">${new Date(replay.startAt).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · ${IL.fmtTime(replay.startAt)}–${IL.fmtTime(replay.endAt)} · ${catches.length} fish</div>`
-          : `<div class="row between"><b>${IL.esc(lake.name)}</b><span class="pill"><span class="dot" id="gpsDot"></span><span id="gpsTxt">GPS off</span></span></div>
-          <div class="grid3 sm" style="margin-top:8px;text-align:center">
+          : `<div class="row between"><a href="#explore" style="color:inherit;text-decoration:none;font-weight:700">${IL.esc(lake.name)} <span class="muted">›</span></a><span class="pill"><span class="dot" id="gpsDot"></span><span id="gpsTxt">GPS off</span></span></div>
+          <div class="grid3 sm tool" style="margin-top:8px;text-align:center">
             <div id="tTruck" style="cursor:pointer"><b id="dTruck" style="font-size:17px">–</b><div class="muted">to truck${truck ? ' ›' : ''}</div></div>
             <div><b id="dDepth" style="font-size:17px">–</b><div class="muted" id="dDepthK">est. depth</div></div>
             <div><b id="dSpeed" style="font-size:17px">–</b><div class="muted">mph</div></div>
@@ -108,25 +110,26 @@
         </div>
       </div>
       <div style="position:fixed;right:10px;bottom:${replay ? 150 : 86}px;z-index:500;display:flex;flex-direction:column;gap:7px" class="mapbtns">
-        <a class="btn" href="#explore" title="Explore MN lakes" style="text-decoration:none;text-align:center">MN</a>
-        <button class="btn" id="bChart" title="DNR depth chart">📄</button>
-        <button class="btn" id="bSat" title="Recent satellite">🛰</button>
-        <button class="btn" id="bBand" title="Depth range">⇕</button>
-        <button class="btn" id="bFollow" title="Follow me">◎</button>
-        <button class="btn" id="bLayers" title="Layers">▤</button>
-        <button class="btn" id="bOffline" title="Save area offline">⤓</button>
+        <a class="btn tool" href="#explore" title="Explore MN lakes" style="text-decoration:none;text-align:center">MN</a>
+        <button class="btn tool" id="bChart" title="DNR depth chart">📄</button>
+        <button class="btn tool" id="bSat" title="Recent satellite">🛰</button>
+        <button class="btn tool" id="bBand" title="Depth range">⇕</button>
+        <button class="btn tool" id="bLayers" title="Layers">▤</button>
+        <button class="btn tool" id="bOffline" title="Save area offline">⤓</button>
+        <button class="btn" id="bFollow" title="Center on me">◎</button>
+        ${replay ? '' : '<button class="btn" id="bMode" title="Tools"></button>'}
       </div>
       ${replay ? `<div class="card" id="replayBar" style="position:fixed;left:10px;right:10px;bottom:80px;z-index:600;margin:0;padding:10px 12px;background:#152130f5">
           <div class="row" style="gap:10px"><button class="btn sm pri" id="rPlay" style="width:52px">▶</button>
             <input type="range" id="rT" min="${replay.startAt}" max="${replay.endAt || Date.now()}" step="60000" value="${replay.startAt}" style="flex:1;padding:0">
             <b id="rLbl" style="width:58px;text-align:right">${IL.fmtTime(replay.startAt)}</b></div>
           <div class="sm muted" id="rInfo" style="margin-top:6px"></div></div>`
-      : `<div style="position:fixed;left:10px;bottom:86px;z-index:500;display:flex;gap:8px">
+      : `<div class="tool" style="position:fixed;left:10px;bottom:86px;z-index:500;display:flex;gap:8px">
         <button class="btn pri" id="bHole">+ Hole depth</button>
         <button class="btn" id="bWp">+ Waypoint</button>
         <button class="btn" id="bMeasure" title="Measure">📏</button>
       </div>`}
-      <div id="sheet" class="card" style="position:fixed;left:10px;right:64px;bottom:140px;z-index:650;display:none;background:#152130f5;max-height:55vh;overflow:auto"></div>`;
+      <div id="sheet" class="card tool" style="position:fixed;left:10px;right:64px;bottom:140px;z-index:650;display:none;background:#152130f5;max-height:55vh;overflow:auto"></div></div>`;
 
       const map = L.map('map', { zoomControl: false, attributionControl: true }).setView([lake.lat, lake.lon], 13);
       const bases = {};
@@ -207,9 +210,10 @@
         overlays['DNR chart overlay'] = chartLayer.addTo(map);
       }
       L.control.layers(Object.fromEntries(Object.entries(bases)), overlays, { position: 'topright', collapsed: false }).addTo(map);
-      const layerCtl = IL.$('.leaflet-control-layers', el); if (layerCtl) { layerCtl.style.marginTop = '130px'; layerCtl.style.display = 'none'; }
+      const layerCtl = IL.$('.leaflet-control-layers', el); if (layerCtl) { layerCtl.style.marginTop = '130px'; layerCtl.style.display = 'none'; layerCtl.classList.add('tool'); }
       const scale = L.control.scale({ imperial: true, metric: false, position: 'bottomleft' }).addTo(map);
-      scale.getContainer().style.marginBottom = replay ? '128px' : '62px';     // clear the bottom button row
+      const placeScale = () => (scale.getContainer().style.marginBottom = replay ? '128px' : mode === 'tools' ? '62px' : '6px');   // clear the bottom button row
+      placeScale();
       const fitPts = replay && track?.points.length ? track.points.map((p) => [p[0], p[1]]) : [...lakeHoles, ...waypoints.filter((w) => w.lakeId === lake.id)].map((p) => [p.lat, p.lon]);
       const sp0 = spots.find((x) => x.id === session?.spotId);
       if (!replay && sp0 && sp0.lakeId === lake.id) map.setView([sp0.lat + 0.004, sp0.lon + 0.012], 13);
@@ -217,7 +221,7 @@
 
       // --- depth legend (holes) / zone legend ---
       const legend = L.control({ position: 'bottomleft' }); let legendEl = null;
-      legend.onAdd = () => (legendEl = L.DomUtil.create('div', 'zlegend'));
+      legend.onAdd = () => (legendEl = L.DomUtil.create('div', 'zlegend tool'));
       const drawLegend = () => {
         if (!legendEl) return;
         const b = bandOn();
@@ -453,7 +457,7 @@
       };
       if (chartLayer) {
         const label = { manual: 'aligned by you', auto: 'auto-aligned', 'auto-low': 'auto-aligned — check it', guess: 'rough placement — align it' }[align.source];
-        el.insertAdjacentHTML('beforeend', `<div id="chartPanel" class="card" style="position:fixed;left:10px;right:64px;bottom:140px;z-index:650;background:#152130f5;display:${align.source === 'auto' || align.source === 'manual' ? 'none' : 'block'}">
+        IL.$('#mapui').insertAdjacentHTML('beforeend', `<div id="chartPanel" class="card tool" style="position:fixed;left:10px;right:64px;bottom:140px;z-index:650;background:#152130f5;display:${align.source === 'auto' || align.source === 'manual' ? 'none' : 'block'}">
           <div class="row between"><b>DNR chart overlay</b><span class="sm ${align.source === 'manual' || align.source === 'auto' ? 'good' : 'warn'}" id="alSrc">${label}</span></div>
           <label class="f">Opacity</label><input type="range" id="chOp" min="0.15" max="1" step="0.05" value="0.6" style="padding:0">
           <div class="grid3" style="margin-top:10px"><button class="btn sm" id="chAlign">Align</button><button class="btn sm" id="chFull">Full screen</button><button class="btn sm" id="chReset">Reset</button></div>
@@ -487,6 +491,20 @@
         if (imgLayer) { const s = IL.imagery.SOURCES[img.src]; jobs.push({ url: IL.imagery.url(img.src, img.date), max: s.max, min: Math.max(6, s.max - 4), all: true }); }
         downloadArea(map, jobs, (m) => IL.toast(m));
       };
+
+      // ================= Look / Tools =================
+      const setMode = async (m) => {
+        mode = m; IL.$('#mapui').className = 'mapui ' + m; placeScale();
+        IL.$('#bMode').innerHTML = m === 'look' ? '⚙<small style="display:block;font-size:10px;margin-top:-2px">Tools</small>' : '✕<small style="display:block;font-size:10px;margin-top:-2px">Done</small>';
+        IL.$('#bMode').classList.toggle('pri', m === 'tools');
+        if (m === 'look') {                      // leaving tools: close panels, stop measuring / tracing
+          sheet.style.display = 'none'; if (layerCtl) layerCtl.style.display = 'none';
+          if (measuring) IL.$('#bMeasure').click();
+          if (drawing) { drawing = null; map.removeLayer(drawLine); }
+        }
+        await IL.db.setting('mapMode', m);
+      };
+      if (!replay) { IL.$('#bMode').onclick = () => setMode(mode === 'look' ? 'tools' : 'look'); setMode(mode); }
 
       if (replay) return;
       // --- bottom sheet: drop a hole with flasher depth / mark waypoint ---

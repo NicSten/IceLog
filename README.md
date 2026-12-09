@@ -3,7 +3,7 @@
 Offline-first ice fishing app for Android (installable PWA). Built for **Upper Red Lake, MN**, works on any Minnesota lake.
 
 - **On Ice** — session clock, tip-up flag timers, conditions + barometer trend, bite windows, catch list
-- **Map** — live GPS, track, waypoints, distance back to the truck, depth map built from your drilled holes, DNR contours, Red Lake Nation no-go alarm, offline satellite/topo maps
+- **Map** — opens in a clean *Look* mode (just the map, ◎ to center on you, ⚙ Tools for everything else; it remembers your choice). Live GPS, track, waypoints, distance back to the truck, depth map built from your drilled holes, DNR contours, Red Lake Nation no-go alarm, offline satellite/topo maps
   - **⇕ Depth range** — light up every spot between two depths (hole map + DNR contours); "Match this hole" finds more water like where you're sitting
   - **➤ Navigate** — tap any waypoint, spot, catch or access → arrow, distance and a buzz when you arrive (tap *to truck* to head back)
   - **📏 Measure** — tap two points for distance + bearing
