@@ -83,7 +83,7 @@
           : `<p class="sm muted" style="margin:0">Log an ice reading for this lake (Ice screen) and IceLog will project thickness forward using the forecast.</p>`}</div>
 
         <button class="btn pri full" id="save">Save trip for ${sel.date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</button>
-        <a class="btn full" href="#more" style="display:block;text-align:center;text-decoration:none;margin:10px 0 20px">Open gear checklist</a>` : ''}`}
+        <a class="btn full" data-f="gearLink" href="#more" style="display:block;text-align:center;text-decoration:none;margin:10px 0 20px">Open gear checklist</a>` : ''}`}
       </div>`;
 
       IL.$('#pl-lakes').onclick = (e) => { const b = e.target.closest('.chip'); if (b) { st.lakeId = b.dataset.id; st.sel = null; IL.render(); } };

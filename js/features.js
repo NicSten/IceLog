@@ -4,9 +4,9 @@
 (function (IL) {
   IL.FEATURES = {
     home: 'map',                                    // screen the app opens on
-    tabs: ['map'],                                  // bottom tabs; one or none → the bar hides and the map gets the full screen
+    tabs: ['map', 'plan'],                          // bottom tabs; one or none → the bar hides and the map gets the full screen
     //  all tabs: ['ontheice', 'map', 'log', 'plan', 'season', 'more']
-    views: ['map', 'explore', 'chart', 'whatsnew'], // screens you can reach (others open the map). Add 'ontheice','log','plan','season','more','trips','lake','ice','moon','import' to restore.
+    views: ['map', 'plan', 'explore', 'chart', 'whatsnew'], // screens you can reach (others open the map). Add 'ontheice','log','season','more','trips','lake','ice','moon','import' to restore.
     on: {
       // ---- map buttons ----
       chart: true,          // 📄 DNR chart: overlay opacity / align panel (or full-screen chart if no overlay)
@@ -29,7 +29,9 @@
       share: false,         // ⤴ share pin
       alerts: false,        // tip-up / vehicle / hazard alarms + keep-screen-on
       // ---- Explore ----
-      nearMe: true, exploreExtras: false /* Plan a trip / Lake details */, access_list: false,
+      nearMe: true, surveyedFilter: true, planTrip: true /* Explore → Plan a trip here */, lakeDetails: false, access_list: false,
+      // ---- Plan ----
+      gearLink: false,      // "Open gear checklist" (lives in More)
     },
   };
   IL.feat = (k) => IL.FEATURES.on[k] !== false;                       // unknown keys = on

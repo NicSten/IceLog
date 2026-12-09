@@ -16,7 +16,7 @@
       <div style="position:fixed;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;z-index:500">
         <div class="card" style="margin:0;padding:10px;background:#152130ee">
           <div class="row"><a class="btn sm" href="#map" style="text-decoration:none">◎ My lake</a><input id="xq" placeholder="Search ${lakes.length.toLocaleString()} lakes" autocomplete="off" style="padding:9px 12px"></div>
-          <div class="chips" id="xf" style="flex-wrap:nowrap;overflow-x:auto;margin-top:8px;gap:6px"><button class="chip ${st.near ? 'on' : ''}" data-f="nearMe" data-near="1" id="xnear" style="min-height:36px;padding:6px 10px;flex:none">📍 ${st.near ? 'Within ' + st.near + ' mi' : 'Near me'}</button><button class="chip ${st.depth ? 'on' : ''}" data-depth="1" style="min-height:36px;padding:6px 10px;flex:none">🗺 Depth map</button>${FILTERS.map((f) => `<button class="chip ${st.filter === f ? 'on' : ''}" data-f="${f}" style="min-height:36px;padding:6px 10px;flex:none">${IL.sp(f).name}</button>`).join('')}</div>
+          <div class="chips" id="xf" style="flex-wrap:nowrap;overflow-x:auto;margin-top:8px;gap:6px"><button class="chip ${st.near ? 'on' : ''}" data-f="nearMe" data-near="1" id="xnear" style="min-height:36px;padding:6px 10px;flex:none">📍 ${st.near ? 'Within ' + st.near + ' mi' : 'Near me'}</button><button class="chip ${st.surveyed ? 'on' : ''}" data-f="surveyedFilter" data-surveyed="1" style="min-height:36px;padding:6px 10px;flex:none">📋 DNR surveyed</button><button class="chip ${st.depth ? 'on' : ''}" data-depth="1" style="min-height:36px;padding:6px 10px;flex:none">🗺 Depth map</button>${FILTERS.map((f) => `<button class="chip ${st.filter === f ? 'on' : ''}" data-f="${f}" style="min-height:36px;padding:6px 10px;flex:none">${IL.sp(f).name}</button>`).join('')}</div>
           <div class="list" id="xres" style="max-height:40vh;overflow:auto"></div>
         </div>
       </div>
@@ -35,6 +35,7 @@
         layer.clearLayers();
         let shown = lakes, vals = [];
         if (st.depth) shown = shown.filter((l) => l.hasContours || l.hasChart);
+        if (st.surveyed) shown = shown.filter((l) => l.hasSurvey || sp[l.dow]);      // DNR has netted/surveyed it (species + catch rates on file)
         const distMi = (l) => (st.pos ? IL.geo.dist(st.pos, [l.lat, l.lon]) / 1609.34 : null);
         if (st.near && st.pos) shown = shown.filter((l) => distMi(l) <= st.near);
         if (st.filter) { shown = shown.filter((l) => cpueOf(l.dow, st.filter) != null); vals = shown.map((l) => cpueOf(l.dow, st.filter)).sort((a, b) => a - b); }
@@ -47,7 +48,7 @@
         });
         IL.$('#xleg').innerHTML = st.filter
           ? `<span style="color:#4fd18b">●</span> top 25% &nbsp;<span style="color:#f2c14e">●</span> mid &nbsp;<span style="color:#ff9f5a">●</span> low — ${IL.sp(st.filter).name} per net · ${shown.length} lakes`
-          : `${shown.length.toLocaleString()} lakes${st.depth ? ' with DNR depth maps' : ''} · species: ${IL.esc(IL.lakes.speciesSource)}`;
+          : `${shown.length.toLocaleString()} lakes${[st.surveyed && 'DNR surveyed', st.depth && 'with DNR depth maps'].filter(Boolean).map((t) => ' · ' + t).join('')} · <span style="color:#7cc8f0">●</span> surveyed <span style="color:#6c8299">●</span> not`;
         nearLayer.clearLayers();
         const rk = IL.$('#xrank');
         if (!st.near || !st.pos) { rk.style.display = 'none'; IL.$('#xleg').style.display = sel ? 'none' : ''; return; }
@@ -110,7 +111,7 @@
           </div>
           ${stateRecs.length ? `<h3 style="margin-top:14px">MN records for fish here</h3><div class="list">${stateRecs.map((r) => `<div class="it">${IL.spIcon(r.s)}<div class="main"><b>${fmtRec(r)}${r.verify ? ' *' : ''}</b><span>${IL.esc(r.fish)} · ${IL.esc(r.place || '')}${r.date ? ', ' + IL.esc(r.date) : ''}</span></div></div>`).join('')}</div>` : ''}
           <div class="grid2" style="margin-top:12px"><button class="btn" id="xchart">📄 DNR depth chart</button><button class="btn" id="xgps">◎ Open on GPS map</button></div>
-          <div class="grid2" data-f="exploreExtras" style="margin-top:8px"><button class="btn pri" id="xplan">Plan a trip here</button><button class="btn" id="xinfo">Lake details</button></div>
+          <div class="row" style="margin-top:8px;gap:8px"><button class="btn pri" data-f="planTrip" style="flex:1" id="xplan">Plan a trip here</button><button class="btn" data-f="lakeDetails" style="flex:1" id="xinfo">Lake details</button></div>
           <div data-f="access_list"><h3 style="margin-top:14px">Public access</h3><div class="list" id="xacc"><p class="sm muted" style="margin:0">Looking up DNR accesses…</p></div></div>
           <a class="sm ice" style="display:block;margin-top:10px" href="https://www.dnr.state.mn.us/lakefind/lake.html?id=${l.dow}" target="_blank" rel="noopener">Open in DNR LakeFinder ↗</a>`;
         IL.$('#xclose').onclick = () => { sheet.style.display = 'none'; st.open = null; clearSel(); if (before) map.setView(before.c, before.z); draw(); };
@@ -145,6 +146,7 @@
 
       IL.$('#xf').onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return;
         if (b.dataset.depth) { st.depth = !st.depth; b.classList.toggle('on', st.depth); return draw(); }
+        if (b.dataset.surveyed) { st.surveyed = !st.surveyed; b.classList.toggle('on', st.surveyed); return draw(); }
         if (b.dataset.near) return toggleNear();
         st.filter = st.filter === b.dataset.f ? null : b.dataset.f; IL.$$('#xf .chip[data-f]').forEach((c) => c.classList.toggle('on', c.dataset.f === st.filter)); draw(); };
       IL.$('#xq').oninput = (e) => { IL.$('#xres').innerHTML = IL.lakes.search(e.target.value).slice(0, 8).map((l) => `<div class="it" data-dow="${l.dow}" style="cursor:pointer"><div class="main"><b>${IL.esc(l.name)}</b><span>${IL.esc(l.county || '')}</span></div></div>`).join(''); };
