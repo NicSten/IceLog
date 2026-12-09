@@ -3,8 +3,17 @@
    RELEASE CHECKLIST: bump IL.VERSION here AND VERSION in sw.js ('icelog-v' + same number), and add an entry on top.
    build.py refuses to build if they don't match. */
 (function (IL) {
-  IL.VERSION = '0.9.0';
+  IL.VERSION = '0.10.0';
   IL.CHANGELOG = [
+    {
+      v: '0.10.0', date: '2026-12-08', title: 'Forecast & bite outlook are back',
+      items: [
+        ['📅', 'Plan tab', 'New tab next to Map: 16-day forecast with a bite score for each day. Tap a day for why it scored that way, the best times, pressure and temperature, and an ice-thickness estimate.'],
+        ['🎣', 'Pick lake + species', 'Choose the lake and what you’re after (walleye, perch, crappie…) at the top of Plan. Save a day as a trip and it shows under Upcoming trips.'],
+        ['📋', 'Surveyed lakes', 'Explore (tap the lake name on the map) → 📋 DNR surveyed shows only lakes the DNR has netted, so species and catch rates are on file.'],
+        ['➡', 'Explore → Plan', 'On a lake in Explore, “Plan a trip here” jumps straight to its forecast.'],
+      ],
+    },
     {
       v: '0.9.0', date: '2026-12-08', title: 'Just the map, for now',
       items: [
