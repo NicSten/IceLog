@@ -1,6 +1,5 @@
 /* DASHBOARD 1 — On the Ice: live session */
 (function (IL) {
-  const STALE_MIN = 30; // tip-up check reminder
 
   IL.views.ontheice = {
     async render(el) {
@@ -12,6 +11,7 @@
       const spot = session.spotId && (await IL.db.get('spots', session.spotId));
       const catches = (await IL.db.all('catches')).filter((c) => c.sessionId === sid).sort((a, b) => b.at - a.at);
       const tipups = (await IL.db.all('tipups')).filter((t) => t.sessionId === sid).sort((a, b) => a.label.localeCompare(b.label));
+      const STALE_MIN = (await IL.db.setting('tipupMin')) || IL.alerts.TIPUP_MIN, VEH_MIN = (await IL.db.setting('vehicleMin')) || IL.alerts.VEHICLE_MIN;
       const iceR = (await IL.db.all('ice')).filter((r) => r.lakeId === session.lakeId).sort((a, b) => b.at - a.at)[0];
       const wx = IL.weather.now(await IL.weather.get(lake.lat, lake.lon));
       const now = new Date();
@@ -73,6 +73,8 @@
           <div class="legend"><span><i style="background:#4fd18b"></i>Major</span><span><i style="background:#f2c14e"></i>Minor</span><span>☀ ${IL.fmtTime(sun.rise)}–${IL.fmtTime(sun.set)}</span><span>Moon day <b class="${score.score >= 50 ? 'good' : 'warn'}">${score.score} ${score.label}</b></span></div>
         </a>
 
+        <div class="card" id="alertsCard"></div>
+
         <div class="card">
           <h3>Tip-ups <span class="act">check every ${STALE_MIN} min</span></h3>
           <div class="tips" id="tips"></div>
@@ -105,6 +107,32 @@
       };
       drawTips();
 
+      // ---------- alerts: screen on, vehicle-move timer, tip-up interval, notifications ----------
+      const drawAlerts = () => {
+        const awake = IL.alerts.awake(), want = IL.alerts.want, perm = 'Notification' in window ? Notification.permission : 'unsupported';
+        const vSince = session.vehicleAt ? Date.now() - session.vehicleAt : 0, vLeft = VEH_MIN * 60e3 - vSince;
+        IL.$('#alertsCard', el).innerHTML = `<h3>Alerts <span class="act">${awake ? '<span class="good">🔆 screen stays on</span>' : want ? 'screen lock blocked' : 'screen can sleep'}</span></h3>
+          <div class="row between"><div><b>Keep screen on</b><div class="sm muted">${IL.alerts.supported ? 'Alarms only fire while the app is awake — dim the screen, don’t lock it' : 'This browser can’t keep the screen on — alarms stop when it locks'}</div></div>
+            <button class="btn sm ${want ? 'pri' : ''}" id="aWake" ${IL.alerts.supported ? '' : 'disabled'} style="min-width:64px">${want ? 'On' : 'Off'}</button></div>
+          <div class="hr"></div>
+          ${session.vehicleAt ? `<div class="row between"><div><b class="${vLeft < 0 ? 'bad' : vLeft < 15 * 60e3 ? 'warn' : ''}">🛻 ${vLeft < 0 ? `Move it — ${IL.fmtMin(-vLeft)} over` : `Move by ${IL.fmtTime(session.vehicleAt + VEH_MIN * 60e3)}`}</b><div class="sm muted">Parked ${IL.fmtMin(vSince)} · every ${VEH_MIN / 60} h</div></div>
+              <div class="row" style="gap:6px"><button class="btn sm pri" id="aMoved">Moved it</button><button class="btn sm" id="aOff">Off ice</button></div></div>`
+            : `<div class="row between"><div><b>🛻 Vehicle on the ice?</b><div class="sm muted">Reminds you to move it every ${VEH_MIN / 60} h so the ice doesn’t sag</div></div><button class="btn sm" id="aPark">Start timer</button></div>`}
+          <div class="hr"></div>
+          <div class="row between"><b>Tip-up check alarm</b><div class="chips" id="aTip" style="gap:4px">${[15, 20, 30, 45].map((m) => `<button class="chip ${m === STALE_MIN ? 'on' : ''}" data-m="${m}" style="min-height:34px;padding:4px 9px">${m}m</button>`).join('')}</div></div>
+          ${perm === 'default' ? '<button class="btn full" id="aNotif" style="margin-top:10px">Allow notifications (alarms while you’re in another app)</button>' : perm === 'denied' ? '<p class="sm faint" style="margin:8px 0 0">Notifications are blocked in phone settings — alarms still buzz and beep in the app.</p>' : ''}`;
+        IL.$('#aWake', el).onclick = async () => { await IL.alerts.keepAwake(!IL.alerts.want); drawAlerts(); };
+        const park = async (at) => { session.vehicleAt = at; await IL.db.put('sessions', session); drawAlerts(); };
+        if (IL.$('#aPark', el)) IL.$('#aPark', el).onclick = () => { IL.alerts.askNotify(); park(Date.now()); IL.toast(`Timer set · move by ${IL.fmtTime(Date.now() + VEH_MIN * 60e3)}`); };
+        if (IL.$('#aMoved', el)) IL.$('#aMoved', el).onclick = () => { park(Date.now()); IL.toast('Timer reset'); };
+        if (IL.$('#aOff', el)) IL.$('#aOff', el).onclick = () => park(null);
+        IL.$('#aTip', el).onclick = async (e) => { const b = e.target.closest('[data-m]'); if (!b) return; await IL.db.setting('tipupMin', +b.dataset.m); IL.render(); };
+        if (IL.$('#aNotif', el)) IL.$('#aNotif', el).onclick = async () => { await IL.alerts.askNotify(); drawAlerts(); };
+      };
+      drawAlerts();
+      IL.onView('wakelock', drawAlerts);
+      IL.every(30000, drawAlerts);
+
       IL.$('#tips', el).addEventListener('click', async (e) => {
         const b = e.target.closest('button'); if (!b) return;
         const t = tipups.find((x) => x.id === b.dataset.id), act = b.dataset.act;
@@ -118,7 +146,7 @@
         if (!IL.confirm('End this session?')) return;
         session.endAt = Date.now(); await IL.db.put('sessions', session);
         for (const t of tipups) { t.state = 'pulled'; await IL.db.put('tipups', t); }
-        await IL.db.setting('activeSession', null); IL.gps.stop(); IL.gps.track = null;
+        await IL.db.setting('activeSession', null); IL.gps.stop(); IL.gps.track = null; IL.alerts.keepAwake(false);
         IL.toast(`Session saved · ${catches.length} fish in ${IL.fmtMin(session.endAt - session.startAt)}`); IL.render();
       };
       IL.$('#addTip', el).onclick = async () => {
@@ -171,6 +199,7 @@
         const s = await IL.db.put('sessions', { lakeId, spotId: IL.$('#spot').value || null, startAt: Date.now(), endAt: null, party: IL.$('#party').value.split(',').map((x) => x.trim()).filter(Boolean), shelter, holes: 0 });
         await IL.db.setting('activeSession', s.id); await IL.db.setting('firstRun', false);
         IL.gps.record(s.id);
+        IL.alerts.keepAwake(true); IL.alerts.askNotify();     // alarms need the app awake; tap Off on the On Ice screen to save battery
         IL.render();
       };
     };

@@ -85,8 +85,10 @@ window.IL = window.IL || { views: {}, state: {} };
   IL.go = (id) => { location.hash = '#' + id; };
 
   IL.render = async () => {
-    const id = (location.hash.replace(/^#\/?/, '') || 'ontheice').split('?')[0];
-    const view = IL.views[id] || IL.views.ontheice;
+    const F = IL.FEATURES || { home: 'ontheice' };
+    let id = (location.hash.replace(/^#\/?/, '') || F.home).split('?')[0];
+    if (!IL.views[id] || (IL.viewAllowed && !IL.viewAllowed(id))) id = F.home;     // switched-off screens open the home screen
+    const view = IL.views[id];
     timers.forEach(clearInterval); timers = []; clearViewSubs();
     IL.$$('nav.tabs a').forEach((a) => a.classList.toggle('on', a.dataset.id === id));
     const main = IL.$('#view');
@@ -97,7 +99,10 @@ window.IL = window.IL || { views: {}, state: {} };
 
   IL.mountNav = () => {
     const nav = IL.$('nav.tabs');
-    nav.innerHTML = IL.routes.map((r) => r.cls === 'log'
+    const routes = IL.FEATURES ? IL.routes.filter((r) => IL.FEATURES.tabs.includes(r.id)) : IL.routes;
+    document.body.classList.toggle('notabs', routes.length <= 1);                  // one screen → no tab bar, full-screen map
+    nav.style.gridTemplateColumns = `repeat(${routes.length},1fr)`;
+    nav.innerHTML = routes.map((r) => r.cls === 'log'
       ? `<a href="#log" data-id="log" class="log"><span class="plus"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></span>${r.label}</a>`
       : `<a href="#${r.id}" data-id="${r.id}"><svg viewBox="0 0 24 24">${r.icon}</svg>${r.label}</a>`).join('');
   };
@@ -113,6 +118,8 @@ window.IL = window.IL || { views: {}, state: {} };
     IL.mountNav();
     window.addEventListener('hashchange', IL.render);
     IL.render();
+    IL.alerts?.start();
+    IL.whatsNew?.();
     if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !window.IL_BUNDLED) {
       try { navigator.serviceWorker.register('sw.js'); } catch (e) {}
     }
