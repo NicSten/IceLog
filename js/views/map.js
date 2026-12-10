@@ -85,7 +85,7 @@
       const lakeHoles = holes.filter((h) => h.lakeId === lake.id);
       const catches = allCatches.filter((c) => (c.lakeId || spots.find((s) => s.id === c.spotId)?.lakeId) === lake.id && c.lat && (!replay || c.sessionId === replay.id));
       const track = tracks.find((t) => t.sessionId === (replay ? replay.id : sid));
-      const truck = waypoints.find((w) => w.kind === 'truck' && w.lakeId === lake.id);
+      let truck = waypoints.find((w) => w.kind === 'truck' && w.lakeId === lake.id);
       const demo = await IL.db.setting('demo');
       const bandKey = 'depthBand:' + lake.id;
       let band = (await IL.db.setting(bandKey)) || null;          // {on,min,max}
@@ -99,7 +99,8 @@
         <div class="card topcard" style="margin:0;padding:10px 12px;background:#152130ee">
           ${replay ? `<div class="row between"><b>▶ Replay · ${IL.esc(lake.name)}</b><a class="btn sm" href="#trips" style="text-decoration:none">✕ Exit</a></div>
             <div class="sm muted" style="margin-top:4px">${new Date(replay.startAt).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · ${IL.fmtTime(replay.startAt)}–${IL.fmtTime(replay.endAt)} · ${catches.length} fish</div>`
-          : `<div class="row between"><a href="#explore" style="color:inherit;text-decoration:none;font-weight:700">${IL.esc(lake.name)} <span class="muted">›</span></a><span class="pill"><span class="dot" id="gpsDot"></span><span id="gpsTxt">GPS off</span></span></div>
+          : `<div class="row between" style="gap:8px"><a href="#explore" style="color:inherit;text-decoration:none;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${IL.esc(lake.name)} <span class="muted">›</span></a>
+            <span class="row" style="gap:6px;flex:none"><button class="pill" id="truckChip" data-f="truckChip" style="display:none;border:0;cursor:pointer;font-weight:700"></button><span class="pill"><span class="dot" id="gpsDot"></span><span id="gpsTxt">GPS off</span></span></span></div>
           <div class="grid3 sm tool" data-f="readouts" style="margin-top:8px;text-align:center">
             <div id="tTruck" style="cursor:pointer"><b id="dTruck" style="font-size:17px">–</b><div class="muted">to truck${truck ? ' ›' : ''}</div></div>
             <div><b id="dDepth" style="font-size:17px">–</b><div class="muted" id="dDepthK">est. depth</div></div>
@@ -136,6 +137,7 @@
         <button class="btn" data-f="waypoints" id="bWp">+ Waypoint</button>
         <button class="btn" data-f="measure" id="bMeasure" title="Measure">📏</button>
       </div>`}
+      <div id="xhair" class="xhair" style="display:none">✛</div>
       <div id="sheet" class="card tool" style="position:fixed;left:10px;right:64px;bottom:calc(var(--navh) + 70px);z-index:650;display:none;background:#152130f5;max-height:55vh;overflow:auto"></div></div>`;
 
       IL.applyFeatures(el);
@@ -204,14 +206,52 @@
       if (!replay) catchMarkers.forEach((m) => m.addTo(catchLayer));
       if (IL.feat('catches')) overlays['Catches'] = catchLayer.addTo(map);
       // --- spots + waypoints ---
-      const pin = (txt, color) => L.divIcon({ className: '', html: `<div style="background:${color};color:#04121d;font:700 11px system-ui;padding:3px 6px;border-radius:8px;white-space:nowrap;box-shadow:0 2px 6px #0008;transform:translate(-50%,-120%)">${txt}</div>` });
-      const WP = { truck: ['🛻 ', '#e8f1f8'], hazard: ['⚠ ', '#ff7a2f'], shack: ['🏠 ', '#e8f1f8'], access: ['🅿 ', '#c9a4ff'], spot: ['● ', '#e8f1f8'] };
-      if (IL.feat('pins')) overlays['Spots & waypoints'] = L.layerGroup([
-        ...spots.filter((s) => s.lakeId === lake.id).map((s) => L.marker([s.lat, s.lon], { icon: pin('★ ' + IL.esc(s.name), '#f2c14e') })
-          .bindPopup(`<b>★ ${IL.esc(s.name)}</b><br><span class="sm">${s.depthFt ?? '?'} ft · ${IL.esc(s.structure || '')}</span>${navBtn(s.name, s.lat, s.lon)}`)),
-        ...waypoints.filter((w) => w.lakeId === lake.id && w.kind !== 'hazard').map((w) => { const [ic, col] = WP[w.kind] || WP.spot; return L.marker([w.lat, w.lon], { icon: pin(ic + IL.esc(w.name), col) })
-          .bindPopup(`<b>${ic}${IL.esc(w.name)}</b>${w.note ? `<br><span class="sm">${IL.esc(w.note)}</span>` : ''}${navBtn(w.name, w.lat, w.lon, w.kind)}<button class="btn sm" style="margin-top:6px;width:100%" data-delwp="${w.id}">Delete</button>`); }),
-      ]).addTo(map);
+      // --- spots + waypoints: a dot on the exact spot with its label above. Drag to move (Undo offered),
+      //     tap to rename / change type / delete (Undo offered). Changes save in place — the map never jumps. ---
+      const WP = { spot: ['●', 'Spot', '#e8f1f8'], truck: ['🛻', 'Truck', '#7cc8f0'], shack: ['🏠', 'Shack', '#e8f1f8'], access: ['🅿', 'Access', '#c9a4ff'] };
+      const look = (w, store) => (store === 'spots' ? ['★', 'Spot', '#f2c14e'] : WP[w.kind] || WP.spot);
+      const wpIcon = (w, store) => { const [ic, , col] = look(w, store);
+        return L.divIcon({ className: 'wpicon', iconSize: [0, 0], html: `<div class="wplabel" style="background:${col}">${ic} ${IL.esc(w.name)}</div><div class="wpdot" style="background:${col}"></div>` }); };
+      const pinLayer = L.layerGroup(), pins = new Map();       // id → marker (marker.w = record, marker.store = 'waypoints' | 'spots')
+      const wpPopup = (w, store) => `<div class="wpedit" data-id="${w.id}">
+        <input class="wpname" value="${IL.esc(w.name)}" placeholder="Name" enterkeyhint="done">
+        ${store === 'waypoints' ? `<div class="chips" style="gap:5px;margin:8px 0 4px">${Object.entries(WP).map(([k, [ic, n]]) => `<button class="chip ${w.kind === k ? 'on' : ''}" data-kind="${k}" style="min-height:34px;padding:4px 9px">${ic} ${n}</button>`).join('')}</div>`
+          : `<div class="sm muted" style="margin:6px 0 2px">${w.depthFt != null ? w.depthFt + ' ft' : ''}${w.structure ? ' · ' + IL.esc(w.structure) : ''}</div>`}
+        <div class="sm faint" style="margin:4px 0 8px">Press and drag the pin to move it.</div>
+        ${navBtn(w.name, w.lat, w.lon, w.kind)}
+        <button class="btn sm" data-wpdel="1" style="width:100%;color:var(--bad)">🗑 Delete</button></div>`;
+      const pinsChanged = () => {
+        truck = [...pins.values()].find((m) => m.store === 'waypoints' && m.w.kind === 'truck')?.w || null;
+        updTruck(IL.state.lastFix);
+        IL.emit('waypoints');
+      };
+      const updTruck = (f) => {          // 🛻 chip: distance + direction from you to the truck waypoint
+        const tc = IL.$('#truckChip'); if (!tc) return;
+        tc.style.display = truck ? '' : 'none'; if (!truck) return;
+        tc.textContent = f ? `🛻 ${IL.geo.fmtDist(IL.geo.dist([f.lat, f.lon], [truck.lat, truck.lon]))} ${IL.weather.compass(IL.geo.bearing([f.lat, f.lon], [truck.lat, truck.lon]))}` : '🛻 Truck';
+      };
+      const addPin = (w, store) => {
+        const m = L.marker([w.lat, w.lon], { icon: wpIcon(w, store), draggable: !replay, autoPan: true, autoPanPadding: [60, 120] }).addTo(pinLayer);
+        m.w = w; m.store = store;
+        m.bindPopup(() => wpPopup(m.w, store), { minWidth: 230, offset: [0, -26], autoPanPaddingTopLeft: [10, 90] });
+        m.on('dragstart', () => { m.closePopup(); follow = false; });     // don't let follow-me move the map under your finger
+        m.on('dragend', async () => {
+          const prev = { lat: m.w.lat, lon: m.w.lon }, ll = m.getLatLng();
+          m.w = { ...m.w, lat: +ll.lat.toFixed(6), lon: +ll.lng.toFixed(6) }; await IL.db.put(store, m.w); pinsChanged();
+          IL.snack(`Moved ${m.w.name}`, 'Undo', async () => { m.w = { ...m.w, ...prev }; m.setLatLng([prev.lat, prev.lon]); await IL.db.put(store, m.w); pinsChanged(); });
+        });
+        pins.set(w.id, m); return m;
+      };
+      const removePin = async (m) => {
+        const { w, store } = m; m.closePopup(); pinLayer.removeLayer(m); pins.delete(w.id); await IL.db.del(store, w.id); pinsChanged();
+        IL.snack(`Deleted ${w.name}`, 'Undo', async () => { await IL.db.put(store, w); addPin(w, store); pinsChanged(); });
+      };
+      if (IL.feat('pins')) {
+        spots.filter((s) => s.lakeId === lake.id).forEach((s) => addPin(s, 'spots'));
+        waypoints.filter((w) => w.lakeId === lake.id && w.kind !== 'hazard').forEach((w) => addPin(w, 'waypoints'));
+        overlays['Spots & waypoints'] = pinLayer.addTo(map);
+      }
+      updTruck(IL.state.lastFix);
       // --- ice hazards: fade with age (ice changes daily); 30 d+ only on the "old" layer ---
       const hazards = waypoints.filter((w) => w.lakeId === lake.id && w.kind === 'hazard');
       const hazPopup = (h) => `<b>${IL.hazards.type(h)[1]} ${IL.esc(IL.hazards.label(h))}</b><br><span class="sm ${IL.hazards.fresh(h) ? 'warn' : 'muted'}">Seen ${IL.hazards.ageText(h)}${h.line ? ` · ${IL.geo.fmtDist(h.line.reduce((m, p, i) => (i ? m + IL.geo.dist(h.line[i - 1], p) : 0), 0))} long` : ''}</span>${h.note ? `<br><span class="sm">${IL.esc(h.note)}</span>` : ''}
@@ -335,6 +375,13 @@
       IL.$('#map').addEventListener('click', async (e) => {      // #map is rebuilt each render → no stacked handlers
         const b = e.target.closest('[data-nav]');
         if (b) { const [lat, lon] = b.dataset.nav.split(',').map(Number); setNav({ name: b.dataset.name, lat, lon, lakeId: lake.id }); return; }
+        const ed = e.target.closest('.wpedit'), pm = ed && pins.get(ed.dataset.id);
+        if (pm) {
+          if (e.target.closest('[data-wpdel]')) return removePin(pm);
+          const kb = e.target.closest('[data-kind]');
+          if (kb) { pm.w = { ...pm.w, kind: kb.dataset.kind }; await IL.db.put(pm.store, pm.w); pm.setIcon(wpIcon(pm.w, pm.store)); IL.$$('[data-kind]', ed).forEach((c) => c.classList.toggle('on', c === kb)); pinsChanged(); }
+          return;
+        }
         const sh = e.target.closest('[data-share]');
         if (sh) { const [lat, lon] = sh.dataset.share.split(',').map(Number); return IL.share.point({ name: sh.dataset.name, lat, lon, kind: sh.dataset.kind }); }
         const shw = e.target.closest('[data-sharewp]');
@@ -344,6 +391,13 @@
         const del = e.target.closest('[data-delwp]');
         if (del && IL.confirm('Delete this?')) { await IL.db.del('waypoints', del.dataset.delwp); IL.emit('waypoints'); IL.render(); }
       });
+      IL.$('#map').addEventListener('change', async (e) => {           // rename from the popup
+        const inp = e.target.closest('.wpname'), pm = inp && pins.get(inp.closest('.wpedit').dataset.id); if (!pm) return;
+        pm.w = { ...pm.w, name: inp.value.trim() || look(pm.w, pm.store)[1] }; await IL.db.put(pm.store, pm.w); pm.setIcon(wpIcon(pm.w, pm.store)); pinsChanged(); IL.toast('Renamed');
+      });
+      IL.$('#map').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.classList.contains('wpname')) e.target.blur(); });
+      if (IL.$('#truckChip')) IL.$('#truckChip').onclick = () => { if (!truck) return; const f = IL.state.lastFix; follow = false;
+        f ? map.fitBounds(L.latLngBounds([[f.lat, f.lon], [truck.lat, truck.lon]]), { paddingTopLeft: [30, 120], paddingBottomRight: [70, 120], maxZoom: 17 }) : map.setView([truck.lat, truck.lon], Math.max(map.getZoom(), 15)); };
       if (truck && IL.$('#tTruck') && IL.feat('navigate')) IL.$('#tTruck').onclick = () => setNav({ name: truck.name, lat: truck.lat, lon: truck.lon, lakeId: lake.id });
       if (nav) setNav(nav);
 
@@ -433,6 +487,7 @@
         else if (prevFix && IL.geo.dist([prevFix.lat, prevFix.lon], ll) > 6) course = IL.geo.bearing([prevFix.lat, prevFix.lon], ll);
         if (!prevFix || IL.geo.dist([prevFix.lat, prevFix.lon], ll) > 6) prevFix = f;
         IL.$('#gpsDot').className = 'dot live'; IL.$('#gpsTxt').textContent = `±${Math.round((f.acc || 0) * 3.281)} ft${f.sim ? ' · sim' : ''}`;
+        updTruck(f);
         if (truck) { const d = IL.geo.dist(ll, [truck.lat, truck.lon]); IL.$('#dTruck').textContent = IL.geo.fmtDist(d) + ' ' + IL.weather.compass(IL.geo.bearing(ll, [truck.lat, truck.lon])); }
         const ed = estDepth(...ll), b = bandOn(), inZ = ed != null && b && ed >= b.min && ed <= b.max;
         IL.$('#dDepth').textContent = ed ? ed.toFixed(1) + "'" : '–'; IL.$('#dDepth').className = inZ ? 'good' : '';
@@ -587,15 +642,35 @@
           });
         drawing.redraw();
       };
+      // + Waypoint: pick a type, then drop it where you're standing or put it under the crosshair. Drag to fine-tune after.
+      const newWp = async (kind, name, lat, lon) => {
+        const w = { id: IL.uid(), lakeId: lake.id, kind, name: name || WP[kind][1], lat: +lat.toFixed(6), lon: +lon.toFixed(6), at: Date.now() };
+        await IL.db.put('waypoints', w); const m = addPin(w, 'waypoints'); pinsChanged();
+        IL.snack(`Added ${w.name} — drag it to adjust`, 'Undo', () => removePin(m));
+      };
+      const pickOnMap = (kind, name) => {
+        follow = false; IL.$('#xhair').style.display = 'block';
+        const done = () => { IL.$('#xhair').style.display = 'none'; sheet.style.display = 'none'; };
+        openSheet(`<h3>Place ${IL.esc(name || WP[kind][1])}</h3><p class="sm muted" style="margin:0 0 10px">Move the map so the ✛ is on the spot.</p>
+          <div class="grid2"><button class="btn" data-px="cancel">Cancel</button><button class="btn pri" data-px="place">Place here</button></div>`, (e) => {
+            const a = e.target.closest('[data-px]')?.dataset.px; if (!a) return;
+            done(); if (a === 'place') { const c = map.getCenter(); newWp(kind, name, c.lat, c.lng); }
+          });
+      };
       IL.$('#bWp').onclick = () => {
-        sheet.dataset.k = 'wp';
-        openSheet(`<h3>Waypoint <span class="act" id="xs">close</span></h3><input id="wn" placeholder="Name (e.g. Shack, Rock pile)">
-          <div class="chips" style="margin:10px 0">${[['spot', '● Spot'], ['truck', '🛻 Truck'], ['hazard', '⚠ Ice hazard…'], ['shack', '🏠 Shack'], ['access', '🅿 Access / plowed road']].map(([k, l]) => `<button class="chip" data-k="${k}">${l}</button>`).join('')}</div>`, async (e) => {
-            if (e.target.id === 'xs') sheet.style.display = 'none';
-            const k = e.target.dataset.k; if (!k) return;
-            if (k === 'hazard') return hazardSheet();
-            const f = IL.state.lastFix; if (!f) return IL.toast('Waiting for GPS…');
-            IL.toast('Waypoint saved'); saveWp({ name: IL.$('#wn').value || e.target.textContent.replace(/^\S+ /, ''), kind: k, lat: f.lat, lon: f.lon });
+        if (sheet.style.display === 'block' && sheet.dataset.k === 'wp') { sheet.style.display = 'none'; return; }
+        sheet.dataset.k = 'wp'; let kind = 'spot';
+        openSheet(`<h3>New waypoint <span class="act" id="xs">close</span></h3>
+          <div class="chips" style="gap:6px">${Object.entries(WP).map(([k, [ic, n]]) => `<button class="chip ${k === kind ? 'on' : ''}" data-k="${k}" style="min-height:38px;padding:6px 10px">${ic} ${n}</button>`).join('')}<button class="chip" data-f="hazards" data-k="hazard" style="min-height:38px;padding:6px 10px">⚠ Ice hazard…</button></div>
+          <input id="wn" placeholder="Name (optional) — e.g. Rock pile" style="margin-top:10px">
+          <div class="grid2" style="margin-top:10px"><button class="btn" data-at="gps">📍 Where I am</button><button class="btn pri" data-at="map">✛ Pick on map</button></div>`, (e) => {
+            const t = e.target.closest('button,[id]'); if (!t) return;
+            if (t.id === 'xs') { sheet.style.display = 'none'; return; }
+            if (t.dataset.k === 'hazard') return hazardSheet();
+            if (t.dataset.k) { kind = t.dataset.k; IL.$$('[data-k]', sheet).forEach((c) => c.classList.toggle('on', c === t)); return; }
+            const name = IL.$('#wn').value.trim();
+            if (t.dataset.at === 'gps') { const f = IL.state.lastFix; if (!f) return IL.toast('No GPS fix yet — use Pick on map'); sheet.style.display = 'none'; newWp(kind, name, f.lat, f.lon); }
+            if (t.dataset.at === 'map') pickOnMap(kind, name);
           });
       };
       if (window.IL_BUNDLED) IL.toast('Preview: map tiles + real GPS work in the installed app');

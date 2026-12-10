@@ -18,12 +18,14 @@
       depthBand: false,     // ⇕ depth-range highlight
       offline: false,       // ⤓ save area offline
       holes: false,         // + Hole depth
-      waypoints: false,     // + Waypoint (incl. ice hazards)
+      waypoints: true,      // + Waypoint (ice hazards stay behind `hazards`)
       measure: false,       // 📏
       // ---- map layers ----
       contours: true, outline: true, chartOverlay: true,
       nogo: true,           // Red Lake Nation waters + alarm — left on: legal/safety
-      myDepth: false, access: false, catches: false, pins: false, hazards: false, track: false,
+      pins: true,           // spots + waypoints on the map (drag to move, tap to edit/delete)
+      truckChip: true,      // 🛻 distance + direction to the truck waypoint, top of the map
+      myDepth: false, access: false, catches: false, hazards: false, track: false,
       // ---- behaviour ----
       navigate: false,      // ➤ Navigate here (pin popups, to-truck)
       share: false,         // ⤴ share pin
