@@ -1,6 +1,6 @@
 /* IceLog service worker: cache-first app shell so it opens with zero signal.
    Bump VERSION on deploy — same number as IL.VERSION in js/whatsnew.js, plus a What's new entry (build.py checks). */
-const VERSION = 'icelog-v0.12.0';
+const VERSION = 'icelog-v0.12.1';
 const TILES = 'icelog-tiles'; // separate cache so app updates don't wipe your offline maps
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'icon.svg', 'css/app.css',
@@ -17,7 +17,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   // USGS map tiles: cache-first, stored forever (prefetched by "Save area offline")
   if (url.hostname === 'basemap.nationalmap.gov') {
-    e.respondWith(caches.open(TILES).then(async (c) => (await c.match(e.request)) || fetch(e.request).then((r) => { c.put(e.request, r.clone()); return r; })));
+    e.respondWith(caches.open(TILES).then(async (c) => (await c.match(e.request)) || fetch(e.request).then((r) => { if (r.ok || r.type === 'opaque') c.put(e.request, r.clone()); return r; })));
     return;
   }
   // NASA GIBS satellite tiles: the date is in the URL, so a tile never changes → cache-first, keep for offline

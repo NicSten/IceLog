@@ -109,6 +109,13 @@ window.IL = window.IL || { views: {}, state: {} };
 
   IL.header = (title, sub, right = '') => `<div class="top"><div class="wrap"><div><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div>${right}</div></div>`;
 
+  IL.updateBar = (reload) => {
+    if (document.getElementById('updBar')) return;
+    const b = document.createElement('button');
+    b.id = 'updBar'; b.className = 'updbar'; b.textContent = '⬆ New version ready — tap to update';
+    b.onclick = reload; document.body.appendChild(b);
+  };
+
   IL.boot = async () => {
     await IL.db.open();
     if (window.IL_BUNDLED && !(await IL.db.count('catches'))) await IL.demo.seed();
@@ -121,7 +128,24 @@ window.IL = window.IL || { views: {}, state: {} };
     IL.alerts?.start();
     IL.whatsNew?.();
     if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !window.IL_BUNDLED) {
-      try { navigator.serviceWorker.register('sw.js'); } catch (e) {}
+      // Updates: the new service worker installs in the background and takes over (skipWaiting + claim), but the
+      // page already open keeps running the old code — on Android an installed app can stay open for days.
+      // So: look for an update every time the app comes back to the front, and when a new version takes over,
+      // reload straight away if the app is in the background, otherwise show a tap-to-update bar.
+      const hadController = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.register('sw.js').then((reg) => {
+        const check = () => reg.update().catch(() => {});
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+        setInterval(check, 30 * 60e3);
+      }).catch(() => {});
+      let reloading = false;
+      const reload = () => { if (!reloading) { reloading = true; location.reload(); } };
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController) return;                    // very first install: nothing old to replace
+        if (document.hidden) return reload();
+        IL.updateBar(reload);
+        document.addEventListener('visibilitychange', () => { if (document.hidden) reload(); });   // or when you switch away
+      });
     }
   };
 })(window.IL);
