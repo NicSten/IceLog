@@ -23,25 +23,36 @@
     },
   };
 
-  // Leaflet layer: image with an affine transform defined by 3 geographic corners
+  // Leaflet layer: image with an affine transform defined by 3 geographic corners.
+  // Moves in lock-step with the basemap: panning rides the map pane; pinch-zoom re-places it every frame ('zoom');
+  // animated zooms (double-tap, pinch release, +/-) glide on the same 0.25 s CSS transition as the tiles ('zoomanim').
+  // (It used to hide during zooms and re-place itself only after the gesture ended → it jumped and lagged.)
   IL.AffineImage = L.Layer.extend({
     initialize(url, corners, opts) { this._url = url; this._c = corners; this._op = opts?.opacity ?? 0.65; },
+    getEvents() {
+      const e = { zoom: this._update, viewreset: this._update };
+      if (this._zoomAnimated) e.zoomanim = this._animateZoom;
+      return e;
+    },
     onAdd(map) {
-      this._img = L.DomUtil.create('img', 'leaflet-zoom-hide');
-      Object.assign(this._img.style, { position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', opacity: this._op, pointerEvents: 'none', mixBlendMode: 'multiply', maxWidth: 'none' });
+      this._img = L.DomUtil.create('img', 'leaflet-image-layer ' + (this._zoomAnimated ? 'leaflet-zoom-animated' : 'leaflet-zoom-hide'));
+      Object.assign(this._img.style, { position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', opacity: this._op, pointerEvents: 'none', mixBlendMode: 'multiply', maxWidth: 'none', willChange: 'transform' });
+      this._img.decoding = 'async';
       this._img.onload = () => this._update(); this._img.src = this._url;
       map.getPanes().overlayPane.appendChild(this._img);
-      map.on('zoomend viewreset moveend', this._update, this);
+      this._update();
     },
-    onRemove(map) { this._img.remove(); map.off('zoomend viewreset moveend', this._update, this); },
+    onRemove() { this._img.remove(); },
     setCorners(c) { this._c = c; this._update(); },
     setOpacity(o) { this._op = o; if (this._img) this._img.style.opacity = o; },
-    _update() {
-      const img = this._img, W = img.naturalWidth, H = img.naturalHeight; if (!W || !this._map) return;
-      const p = (ll) => this._map.latLngToLayerPoint(ll), tl = p(this._c.tl), tr = p(this._c.tr), bl = p(this._c.bl);
+    _place(p) {       // p(latlng) → layer point
+      const img = this._img, W = img.naturalWidth, H = img.naturalHeight; if (!W) return;
+      const tl = p(this._c.tl), tr = p(this._c.tr), bl = p(this._c.bl);
       img.style.width = W + 'px'; img.style.height = H + 'px';
       img.style.transform = `matrix(${(tr.x - tl.x) / W},${(tr.y - tl.y) / W},${(bl.x - tl.x) / H},${(bl.y - tl.y) / H},${tl.x},${tl.y})`;
     },
+    _update() { if (this._map && this._img) this._place((ll) => this._map.latLngToLayerPoint(ll)); },
+    _animateZoom(e) { if (this._img) this._place((ll) => this._map._latLngToNewLayerPoint(L.latLng(ll), e.zoom, e.center)); },
   });
 
   // ---- alignment math in a local metre frame (so rotation/scale are true on the ground) ----
