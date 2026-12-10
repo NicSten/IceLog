@@ -185,3 +185,15 @@ details.sci p{margin:4px 0}
 .sci-t td:last-child{text-align:right;font-weight:800;white-space:nowrap;width:44px}
 /* "New version ready" bar */
 .updbar{position:fixed;left:12px;right:12px;bottom:calc(var(--navh) + 12px + env(safe-area-inset-bottom));z-index:3500;border:0;border-radius:14px;padding:14px 16px;background:var(--ice,#7cc8f0);color:#04121d;font:800 15px system-ui;box-shadow:0 8px 24px #000a;cursor:pointer}
+/* waypoints: dot on the exact spot, label above, big invisible touch target for dragging */
+.wpicon{position:relative}
+.wpicon .wpdot{position:absolute;left:-8px;top:-8px;width:16px;height:16px;border-radius:50%;border:3px solid #0b1118;box-shadow:0 0 0 2px #ffffffb0,0 2px 6px #000a;box-sizing:border-box}
+.wpicon .wpdot::before{content:'';position:absolute;left:-16px;top:-16px;width:42px;height:42px;border-radius:50%}
+.wpicon .wplabel{position:absolute;left:0;bottom:12px;transform:translateX(-50%);color:#04121d;font:800 12px system-ui;padding:4px 8px;border-radius:9px;white-space:nowrap;box-shadow:0 2px 6px #0009;max-width:46vw;overflow:hidden;text-overflow:ellipsis}
+.leaflet-marker-dragging .wplabel,.leaflet-drag-target .wplabel{transform:translateX(-50%) scale(1.12)}
+.wpedit .wpname{width:100%;font-weight:700}
+.xhair{position:fixed;left:50%;top:calc((100vh - var(--navh)) / 2);transform:translate(-50%,-50%);z-index:640;font:300 44px/1 system-ui;color:#fff;text-shadow:0 0 3px #000,0 0 8px #000;pointer-events:none}
+/* Undo snackbar */
+.snack{position:fixed;left:12px;right:64px;bottom:calc(var(--navh) + 72px + env(safe-area-inset-bottom));z-index:3400;display:flex;align-items:center;gap:12px;justify-content:space-between;background:#e8f1f8;color:#04121d;font:700 14px system-ui;padding:10px 10px 10px 16px;border-radius:14px;box-shadow:0 8px 24px #000a;transform:translateY(160%);transition:transform .2s}
+.snack.show{transform:none}
+.snack button{border:0;background:#04121d;color:#7cc8f0;font:800 14px system-ui;padding:10px 14px;border-radius:10px;cursor:pointer}

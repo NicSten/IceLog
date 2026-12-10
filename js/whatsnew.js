@@ -3,8 +3,17 @@
    RELEASE CHECKLIST: bump IL.VERSION here AND VERSION in sw.js ('icelog-v' + same number), and add an entry on top.
    build.py refuses to build if they don't match. */
 (function (IL) {
-  IL.VERSION = '0.12.1';
+  IL.VERSION = '0.13.0';
   IL.CHANGELOG = [
+    {
+      v: '0.13.0', date: '2026-12-09', title: 'Waypoints you can move',
+      items: [
+        ['➕', 'Add a waypoint', 'Tap + Waypoint, pick Spot / Truck / Shack / Access, then drop it where you’re standing or choose “Pick on map” and line up the ✛.'],
+        ['✋', 'Drag to move', 'Press and drag any pin to put it exactly where it belongs. An Undo button pops up in case you bumped one.'],
+        ['✏', 'Tap to edit', 'Tap a pin to rename it, change its type, or delete it (with Undo, no “are you sure” box).'],
+        ['🛻', 'Back to the truck', 'With a Truck waypoint set, the top of the map shows how far and which way it is. Tap it to see you and the truck together.'],
+      ],
+    },
     {
       v: '0.12.1', date: '2026-12-09', title: 'Updates arrive right away',
       items: [

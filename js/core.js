@@ -21,6 +21,15 @@ window.IL = window.IL || { views: {}, state: {} };
     t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1800);
   };
 
+  // snackbar with one action (Undo) — tappable, unlike toasts
+  IL.snack = (msg, label, fn, ms = 6000) => {
+    let s = document.getElementById('snack');
+    if (!s) { s = document.createElement('div'); s.id = 'snack'; s.className = 'snack'; document.body.appendChild(s); }
+    s.innerHTML = `<span>${IL.esc(msg)}</span><button>${IL.esc(label)}</button>`; s.classList.add('show');
+    s.querySelector('button').onclick = () => { s.classList.remove('show'); clearTimeout(s._h); fn(); };
+    clearTimeout(s._h); s._h = setTimeout(() => s.classList.remove('show'), ms);
+  };
+
   // ---------- event bus ----------
   const subs = {};
   IL.on = (ev, fn) => (subs[ev] ||= []).push(fn);
