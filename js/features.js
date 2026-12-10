@@ -25,6 +25,7 @@
       nogo: true,           // Red Lake Nation waters + alarm — left on: legal/safety
       pins: true,           // spots + waypoints on the map (drag to move, tap to edit/delete)
       truckChip: true,      // 🛻 distance + direction to the truck waypoint, top of the map
+      depthReadout: true,   // ⬇ depth under your GPS / any pin / press-and-hold, read off the DNR contours (js/depthcalc.js)
       myDepth: false, access: false, catches: false, hazards: false, track: false,
       // ---- behaviour ----
       navigate: false,      // ➤ Navigate here (pin popups, to-truck)
