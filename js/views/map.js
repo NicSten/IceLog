@@ -208,14 +208,23 @@
       // --- spots + waypoints ---
       // --- spots + waypoints: a dot on the exact spot with its label above. Drag to move (Undo offered),
       //     tap to rename / change type / delete (Undo offered). Changes save in place — the map never jumps. ---
-      const WP = { spot: ['●', 'Spot', '#e8f1f8'], truck: ['🛻', 'Truck', '#7cc8f0'], shack: ['🏠', 'Shack', '#e8f1f8'], access: ['🅿', 'Access', '#c9a4ff'] };
+      const WP = { spot: ['●', 'Spot', '#e8f1f8'], truck: ['🛻', 'Truck', '#7cc8f0'], shack: ['🏠', 'Shack', '#e8f1f8'], access: ['🅿', 'Access', '#c9a4ff'],
+        // structure — what's under the ice (green so it stands apart from camp/vehicle pins)
+        rock: ['🪨', 'Rock pile', '#9be38a'], hump: ['⛰', 'Hump', '#9be38a'], dropoff: ['↘', 'Drop-off', '#9be38a'], weeds: ['🌿', 'Weeds', '#9be38a'], water: ['💧', 'Water feature', '#9be38a'] };
+      const STRUCT = ['rock', 'hump', 'dropoff', 'weeds', 'water'];
+      // type chips in two groups (General / Structure); attr = data-kind (popup) or data-k (new-waypoint sheet)
+      const typeChips = (sel, attr, pad = '4px 9px', h = 34) => {
+        const chip = (k) => `<button class="chip ${k === sel ? 'on' : ''}" data-${attr}="${k}" style="min-height:${h}px;padding:${pad}">${WP[k][0]} ${WP[k][1]}</button>`;
+        return `<div class="chips" style="gap:5px">${Object.keys(WP).filter((k) => !STRUCT.includes(k)).map(chip).join('')}</div>
+          <div class="sm muted" style="margin:8px 0 4px;font-weight:700;letter-spacing:.04em">STRUCTURE</div><div class="chips" style="gap:5px">${STRUCT.map(chip).join('')}</div>`;
+      };
       const look = (w, store) => (store === 'spots' ? ['★', 'Spot', '#f2c14e'] : WP[w.kind] || WP.spot);
       const wpIcon = (w, store) => { const [ic, , col] = look(w, store);
         return L.divIcon({ className: 'wpicon', iconSize: [0, 0], html: `<div class="wplabel" style="background:${col}">${ic} ${IL.esc(w.name)}</div><div class="wpdot" style="background:${col}"></div>` }); };
       const pinLayer = L.layerGroup(), pins = new Map();       // id → marker (marker.w = record, marker.store = 'waypoints' | 'spots')
       const wpPopup = (w, store) => `<div class="wpedit" data-id="${w.id}">
         <input class="wpname" value="${IL.esc(w.name)}" placeholder="Name" enterkeyhint="done">
-        ${store === 'waypoints' ? `<div class="chips" style="gap:5px;margin:8px 0 4px">${Object.entries(WP).map(([k, [ic, n]]) => `<button class="chip ${w.kind === k ? 'on' : ''}" data-kind="${k}" style="min-height:34px;padding:4px 9px">${ic} ${n}</button>`).join('')}</div>`
+        ${store === 'waypoints' ? `<div style="margin:8px 0 4px">${typeChips(w.kind, 'kind')}</div>`
           : `<div class="sm muted" style="margin:6px 0 2px">${w.depthFt != null ? w.depthFt + ' ft' : ''}${w.structure ? ' · ' + IL.esc(w.structure) : ''}</div>`}
         <div class="sm faint" style="margin:4px 0 8px">Press and drag the pin to move it.</div>
         ${navBtn(w.name, w.lat, w.lon, w.kind)}
@@ -230,11 +239,14 @@
         tc.style.display = truck ? '' : 'none'; if (!truck) return;
         tc.textContent = f ? `🛻 ${IL.geo.fmtDist(IL.geo.dist([f.lat, f.lon], [truck.lat, truck.lon]))} ${IL.weather.compass(IL.geo.bearing([f.lat, f.lon], [truck.lat, truck.lon]))}` : '🛻 Truck';
       };
+      let topZ = 1000;
+      const toFront = (m) => m.setZIndexOffset((topZ += 10));    // the pin you just added / moved / edited sits on top of its neighbours
       const addPin = (w, store) => {
         const m = L.marker([w.lat, w.lon], { icon: wpIcon(w, store), draggable: !replay, autoPan: true, autoPanPadding: [60, 120] }).addTo(pinLayer);
         m.w = w; m.store = store;
         m.bindPopup(() => wpPopup(m.w, store), { minWidth: 230, offset: [0, -26], autoPanPaddingTopLeft: [10, 90] });
-        m.on('dragstart', () => { m.closePopup(); follow = false; });     // don't let follow-me move the map under your finger
+        m.on('dragstart', () => { m.closePopup(); follow = false; toFront(m); });
+        m.on('popupopen', () => toFront(m));     // don't let follow-me move the map under your finger
         m.on('dragend', async () => {
           const prev = { lat: m.w.lat, lon: m.w.lon }, ll = m.getLatLng();
           m.w = { ...m.w, lat: +ll.lat.toFixed(6), lon: +ll.lng.toFixed(6) }; await IL.db.put(store, m.w); pinsChanged();
@@ -645,7 +657,7 @@
       // + Waypoint: pick a type, then drop it where you're standing or put it under the crosshair. Drag to fine-tune after.
       const newWp = async (kind, name, lat, lon) => {
         const w = { id: IL.uid(), lakeId: lake.id, kind, name: name || WP[kind][1], lat: +lat.toFixed(6), lon: +lon.toFixed(6), at: Date.now() };
-        await IL.db.put('waypoints', w); const m = addPin(w, 'waypoints'); pinsChanged();
+        await IL.db.put('waypoints', w); const m = addPin(w, 'waypoints'); toFront(m); pinsChanged();
         IL.snack(`Added ${w.name} — drag it to adjust`, 'Undo', () => removePin(m));
       };
       const pickOnMap = (kind, name) => {
@@ -661,7 +673,7 @@
         if (sheet.style.display === 'block' && sheet.dataset.k === 'wp') { sheet.style.display = 'none'; return; }
         sheet.dataset.k = 'wp'; let kind = 'spot';
         openSheet(`<h3>New waypoint <span class="act" id="xs">close</span></h3>
-          <div class="chips" style="gap:6px">${Object.entries(WP).map(([k, [ic, n]]) => `<button class="chip ${k === kind ? 'on' : ''}" data-k="${k}" style="min-height:38px;padding:6px 10px">${ic} ${n}</button>`).join('')}<button class="chip" data-f="hazards" data-k="hazard" style="min-height:38px;padding:6px 10px">⚠ Ice hazard…</button></div>
+          ${typeChips(kind, 'k', '6px 10px', 38)}<div class="chips" style="gap:5px;margin-top:5px"><button class="chip" data-f="hazards" data-k="hazard" style="min-height:38px;padding:6px 10px">⚠ Ice hazard…</button></div>
           <input id="wn" placeholder="Name (optional) — e.g. Rock pile" style="margin-top:10px">
           <div class="grid2" style="margin-top:10px"><button class="btn" data-at="gps">📍 Where I am</button><button class="btn pri" data-at="map">✛ Pick on map</button></div>`, (e) => {
             const t = e.target.closest('button,[id]'); if (!t) return;
