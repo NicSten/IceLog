@@ -3,8 +3,14 @@
    RELEASE CHECKLIST: bump IL.VERSION here AND VERSION in sw.js ('icelog-v' + same number), and add an entry on top.
    build.py refuses to build if they don't match. */
 (function (IL) {
-  IL.VERSION = '0.14.0';
+  IL.VERSION = '0.14.1';
   IL.CHANGELOG = [
+    {
+      v: '0.14.1', date: '2026-12-09', title: 'Fix: + Waypoint button sometimes ignored taps',
+      items: [
+        ['🛠', '+ Waypoint works every time', 'After an Undo bar disappeared, an invisible copy of it could sit on top of the + Waypoint button and swallow taps. Fixed.'],
+      ],
+    },
     {
       v: '0.14.0', date: '2026-12-09', title: 'Depth where you’re standing',
       items: [
