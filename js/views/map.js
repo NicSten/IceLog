@@ -100,7 +100,7 @@
           ${replay ? `<div class="row between"><b>▶ Replay · ${IL.esc(lake.name)}</b><a class="btn sm" href="#trips" style="text-decoration:none">✕ Exit</a></div>
             <div class="sm muted" style="margin-top:4px">${new Date(replay.startAt).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · ${IL.fmtTime(replay.startAt)}–${IL.fmtTime(replay.endAt)} · ${catches.length} fish</div>`
           : `<div class="row between" style="gap:8px"><a href="#explore" style="color:inherit;text-decoration:none;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${IL.esc(lake.name)} <span class="muted">›</span></a>
-            <span class="row" style="gap:6px;flex:none"><button class="pill" id="truckChip" data-f="truckChip" style="display:none;border:0;cursor:pointer;font-weight:700"></button><span class="pill"><span class="dot" id="gpsDot"></span><span id="gpsTxt">GPS off</span></span></span></div>
+            <span class="row" style="gap:6px;flex:none"><button class="pill" id="depthChip" data-f="depthReadout" style="display:none;border:0;cursor:pointer;font-weight:700"></button><button class="pill" id="truckChip" data-f="truckChip" style="display:none;border:0;cursor:pointer;font-weight:700"></button><span class="pill"><span class="dot" id="gpsDot"></span><span id="gpsTxt">GPS off</span></span></span></div>
           <div class="grid3 sm tool" data-f="readouts" style="margin-top:8px;text-align:center">
             <div id="tTruck" style="cursor:pointer"><b id="dTruck" style="font-size:17px">–</b><div class="muted">to truck${truck ? ' ›' : ''}</div></div>
             <div><b id="dDepth" style="font-size:17px">–</b><div class="muted" id="dDepthK">est. depth</div></div>
@@ -182,6 +182,9 @@
       // --- DNR contours (if fetch script produced them) ---
       const ldow = lakes.find((l) => l.id === lake.id)?.dow;
       const [dnr, outl] = await Promise.all([IL.lakes.contours(ldow), IL.lakes.outline(ldow)]);
+      // depth at any point, read off the DNR contour lines (js/depthcalc.js) — null on lakes without contours (e.g. Upper Red)
+      const dm = IL.feat('depthReadout') && dnr ? IL.depthModel(dnr, ldow) : null;
+      const depthHere = (lat, lon) => { const r = dm?.at(lat, lon); return r ? { r, label: dm.label(r), detail: dm.detail(r) } : null; };
       if (outl && IL.feat('outline')) overlays['Lake outline'] = IL.mapkit.outline(outl).addTo(map);
       let dnrLayer = null;
       if (dnr && IL.feat('contours')) { dnrLayer = IL.mapkit.contours(dnr); overlays['DNR depth map'] = dnrLayer.addTo(map); if (bandOn()) dnrLayer.setBand(band); }
@@ -226,6 +229,7 @@
         <input class="wpname" value="${IL.esc(w.name)}" placeholder="Name" enterkeyhint="done">
         ${store === 'waypoints' ? `<div style="margin:8px 0 4px">${typeChips(w.kind, 'kind')}</div>`
           : `<div class="sm muted" style="margin:6px 0 2px">${w.depthFt != null ? w.depthFt + ' ft' : ''}${w.structure ? ' · ' + IL.esc(w.structure) : ''}</div>`}
+        ${(() => { const d = depthHere(w.lat, w.lon); return d ? `<div class="sm" style="margin:6px 0 0"><b>⬇ ${d.label}</b> <span class="muted">· ${d.detail}</span></div>` : ''; })()}
         <div class="sm faint" style="margin:4px 0 8px">Press and drag the pin to move it.</div>
         ${navBtn(w.name, w.lat, w.lon, w.kind)}
         <button class="btn sm" data-wpdel="1" style="width:100%;color:var(--bad)">🗑 Delete</button></div>`;
@@ -331,7 +335,7 @@
       };
       IL.$('#bBand').classList.toggle('pri', !!bandOn());
       const sheet = IL.$('#sheet');
-      const openSheet = (html, onClick) => { sheet.style.display = 'block'; sheet.innerHTML = html; sheet.onclick = onClick; };
+      const openSheet = (html, onClick) => { document.getElementById('snack')?.classList.remove('show'); sheet.style.display = 'block'; sheet.innerHTML = html; sheet.onclick = onClick; };
       IL.$('#bBand').onclick = () => {
         if (sheet.style.display === 'block' && sheet.dataset.k === 'band') { sheet.style.display = 'none'; return; }
         sheet.dataset.k = 'band';
@@ -387,6 +391,8 @@
       IL.$('#map').addEventListener('click', async (e) => {      // #map is rebuilt each render → no stacked handlers
         const b = e.target.closest('[data-nav]');
         if (b) { const [lat, lon] = b.dataset.nav.split(',').map(Number); setNav({ name: b.dataset.name, lat, lon, lakeId: lake.id }); return; }
+        const wh = e.target.closest('[data-wphere]');
+        if (wh) { map.closePopup(); const [lat, lon] = wh.dataset.wphere.split(',').map(Number); return newWp('spot', '', lat, lon); }
         const ed = e.target.closest('.wpedit'), pm = ed && pins.get(ed.dataset.id);
         if (pm) {
           if (e.target.closest('[data-wpdel]')) return removePin(pm);
@@ -408,6 +414,7 @@
         pm.w = { ...pm.w, name: inp.value.trim() || look(pm.w, pm.store)[1] }; await IL.db.put(pm.store, pm.w); pm.setIcon(wpIcon(pm.w, pm.store)); pinsChanged(); IL.toast('Renamed');
       });
       IL.$('#map').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.classList.contains('wpname')) e.target.blur(); });
+      if (IL.$('#depthChip')) IL.$('#depthChip').onclick = () => IL.toast(`${IL.$('#depthChip').dataset.detail || ''} · DNR map estimate`);
       if (IL.$('#truckChip')) IL.$('#truckChip').onclick = () => { if (!truck) return; const f = IL.state.lastFix; follow = false;
         f ? map.fitBounds(L.latLngBounds([[f.lat, f.lon], [truck.lat, truck.lon]]), { paddingTopLeft: [30, 120], paddingBottomRight: [70, 120], maxZoom: 17 }) : map.setView([truck.lat, truck.lon], Math.max(map.getZoom(), 15)); };
       if (truck && IL.$('#tTruck') && IL.feat('navigate')) IL.$('#tTruck').onclick = () => setNav({ name: truck.name, lat: truck.lat, lon: truck.lon, lakeId: lake.id });
@@ -500,6 +507,7 @@
         if (!prevFix || IL.geo.dist([prevFix.lat, prevFix.lon], ll) > 6) prevFix = f;
         IL.$('#gpsDot').className = 'dot live'; IL.$('#gpsTxt').textContent = `±${Math.round((f.acc || 0) * 3.281)} ft${f.sim ? ' · sim' : ''}`;
         updTruck(f);
+        if (dm) { const d = depthHere(f.lat, f.lon), dc = IL.$('#depthChip'); dc.style.display = d ? '' : 'none'; if (d) { dc.textContent = `⬇ ${d.label}`; dc.dataset.detail = d.detail; } }
         if (truck) { const d = IL.geo.dist(ll, [truck.lat, truck.lon]); IL.$('#dTruck').textContent = IL.geo.fmtDist(d) + ' ' + IL.weather.compass(IL.geo.bearing(ll, [truck.lat, truck.lon])); }
         const ed = estDepth(...ll), b = bandOn(), inZ = ed != null && b && ed >= b.min && ed <= b.max;
         IL.$('#dDepth').textContent = ed ? ed.toFixed(1) + "'" : '–'; IL.$('#dDepth').className = inZ ? 'good' : '';
@@ -662,13 +670,26 @@
       };
       const pickOnMap = (kind, name) => {
         follow = false; IL.$('#xhair').style.display = 'block';
-        const done = () => { IL.$('#xhair').style.display = 'none'; sheet.style.display = 'none'; };
-        openSheet(`<h3>Place ${IL.esc(name || WP[kind][1])}</h3><p class="sm muted" style="margin:0 0 10px">Move the map so the ✛ is on the spot.</p>
+        let lastT = 0, pend = null;
+        const calc = () => { lastT = Date.now(); const el = IL.$('#pxDepth'), c = map.getCenter(), d = depthHere(c.lat, c.lng); if (el) el.textContent = d ? `⬇ ${d.label} under the ✛` : ''; };
+        // ~8 updates/s while the map slides (a lookup on a big lake like Mille Lacs takes ~15 ms), exact on release
+        const showDepth = (e) => { clearTimeout(pend); if (e?.type === 'moveend' || Date.now() - lastT > 120) calc(); else pend = setTimeout(calc, 120); };
+        const done = () => { IL.$('#xhair').style.display = 'none'; sheet.style.display = 'none'; clearTimeout(pend); map.off('move moveend', showDepth); };
+        map.on('move moveend', showDepth);
+        openSheet(`<h3>Place ${IL.esc(name || WP[kind][1])}</h3><p class="sm muted" style="margin:0 0 6px">Move the map so the ✛ is on the spot.</p><p class="good" id="pxDepth" style="margin:0 0 10px;font-weight:800"></p>
           <div class="grid2"><button class="btn" data-px="cancel">Cancel</button><button class="btn pri" data-px="place">Place here</button></div>`, (e) => {
             const a = e.target.closest('[data-px]')?.dataset.px; if (!a) return;
             done(); if (a === 'place') { const c = map.getCenter(); newWp(kind, name, c.lat, c.lng); }
           });
+        showDepth();
       };
+      // press and hold anywhere → depth there (+ drop a waypoint on it)
+      map.on('contextmenu', (e) => {
+        const d = depthHere(e.latlng.lat, e.latlng.lng);
+        if (!d && !IL.feat('waypoints')) return;
+        L.popup({ offset: [0, -4] }).setLatLng(e.latlng).setContent(`${d ? `<b style="font-size:16px">⬇ ${d.label}</b><div class="sm muted">${d.detail}</div>` : '<span class="sm muted">No DNR depth map for this lake</span>'}
+          ${IL.feat('waypoints') ? `<button class="btn sm" style="width:100%;margin-top:8px" data-wphere="${e.latlng.lat},${e.latlng.lng}">＋ Waypoint here</button>` : ''}`).openOn(map);
+      });
       IL.$('#bWp').onclick = () => {
         if (sheet.style.display === 'block' && sheet.dataset.k === 'wp') { sheet.style.display = 'none'; return; }
         sheet.dataset.k = 'wp'; let kind = 'spot';

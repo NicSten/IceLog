@@ -3,8 +3,17 @@
    RELEASE CHECKLIST: bump IL.VERSION here AND VERSION in sw.js ('icelog-v' + same number), and add an entry on top.
    build.py refuses to build if they don't match. */
 (function (IL) {
-  IL.VERSION = '0.13.1';
+  IL.VERSION = '0.14.0';
   IL.CHANGELOG = [
+    {
+      v: '0.14.0', date: '2026-12-09', title: 'Depth where you’re standing',
+      items: [
+        ['⬇', 'Depth from GPS', 'The top of the map shows the depth under you, e.g. “⬇ ~18 ft”, worked out from the DNR contour lines on either side of you. Tap it to see which lines it’s between.'],
+        ['👆', 'Depth anywhere', 'Press and hold any spot on the map to see the depth there, and drop a waypoint on it if you like. Tapping a waypoint shows its depth too.'],
+        ['✛', 'Place by depth', 'When placing a waypoint with “Pick on map”, the depth under the ✛ updates as you move the map.'],
+        ['ℹ', 'How good is it?', 'It’s an estimate from the DNR survey lines (usually 5 ft apart), not sonar. Inside the deepest line it says “30+ ft”, on a hump top “under 10 ft”. Lakes without DNR contours (like Upper Red) don’t show it.'],
+      ],
+    },
     {
       v: '0.13.1', date: '2026-12-09', title: 'Mark structure',
       items: [
