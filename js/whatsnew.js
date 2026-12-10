@@ -3,8 +3,15 @@
    RELEASE CHECKLIST: bump IL.VERSION here AND VERSION in sw.js ('icelog-v' + same number), and add an entry on top.
    build.py refuses to build if they don't match. */
 (function (IL) {
-  IL.VERSION = '0.13.0';
+  IL.VERSION = '0.13.1';
   IL.CHANGELOG = [
+    {
+      v: '0.13.1', date: '2026-12-09', title: 'Mark structure',
+      items: [
+        ['🪨', 'Structure waypoints', 'New waypoint types under STRUCTURE: Rock pile, Hump, Drop-off, Weeds and Water feature (inflow, spring, current). They show in green on the map.'],
+        ['✏', 'Change type any time', 'Tap a pin to switch it between any of the types, like turning a Spot into a Rock pile once you’ve found it.'],
+      ],
+    },
     {
       v: '0.13.0', date: '2026-12-09', title: 'Waypoints you can move',
       items: [

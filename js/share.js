@@ -26,7 +26,7 @@
     const wpt = (lat, lon, name, desc, type, sym, t) => `  <wpt lat="${r5(lat)}" lon="${r5(lon)}">${t ? `<time>${iso(t)}</time>` : ''}<name>${x(name)}</name>${desc ? `<desc>${x(desc)}</desc>` : ''}${sym ? `<sym>${sym}</sym>` : ''}<type>${type}</type></wpt>`;
     const out = [], here = (o) => o.lakeId === lakeId;
     if (inc.spots) spots.filter(here).forEach((s) => out.push(wpt(s.lat, s.lon, s.name, [s.depthFt != null && `${s.depthFt} ft`, s.structure].filter(Boolean).join(' · '), 'spot', 'Fishing Area', s.at)));
-    if (inc.waypoints) wps.filter((w) => here(w) && w.kind !== 'hazard').forEach((w) => out.push(wpt(w.lat, w.lon, w.name, w.note, w.kind, { truck: 'Car', shack: 'Building', access: 'Parking Area' }[w.kind] || 'Flag, Blue', w.at)));
+    if (inc.waypoints) wps.filter((w) => here(w) && w.kind !== 'hazard').forEach((w) => out.push(wpt(w.lat, w.lon, w.name, w.note, w.kind, { truck: 'Car', shack: 'Building', access: 'Parking Area', rock: 'Fishing Hot Spot Facility', hump: 'Summit', dropoff: 'Fishing Area', weeds: 'Fishing Area', water: 'Waypoint' }[w.kind] || 'Flag, Blue', w.at)));
     if (inc.hazards) wps.filter((w) => here(w) && w.kind === 'hazard').forEach((w) => {
       // the "last seen" date rides in <time> so a 40-day-old crack stays old when someone imports it
       const seen = iso(w.seenAt || w.at);
@@ -55,6 +55,8 @@
     if (/^hole$/i.test(type)) return ['hole'];
     const hm = type.match(/^hazard:(\w+)/); if (hm) return ['hazard', IL.hazards.TYPES[hm[1]] ? hm[1] : 'other'];
     if (/ridge/.test(s)) return ['hazard', 'ridge']; if (/crack/.test(s)) return ['hazard', 'crack']; if (/open water|thin|danger|hazard|avoid|⚠/.test(s)) return ['hazard', /open/.test(s) ? 'open' : /thin/.test(s) ? 'thin' : 'other'];
+    if (/rock|boulder/.test(s)) return ['rock']; if (/hump|bar\b|reef/.test(s)) return ['hump']; if (/drop.?off|break\b|ledge/.test(s)) return ['dropoff'];
+    if (/weed|cabbage|vegetation/.test(s)) return ['weeds']; if (/inflow|spring|current|creek|river mouth|neck/.test(s)) return ['water'];
     if (/\bcar\b|truck|vehicle/.test(s)) return ['truck']; if (/shack|house|building|shanty/.test(s)) return ['shack']; if (/parking|access|ramp|launch|road/.test(s)) return ['access'];
     return ['spot'];
   };
