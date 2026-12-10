@@ -39,6 +39,7 @@
   }
 
   // tile prefetch for offline — the service worker caches every tile request it sees
+  const PREFETCHED = new Set();
   const tileXY = (lat, lon, z) => [Math.floor(((lon + 180) / 360) * 2 ** z), Math.floor(((1 - Math.log(Math.tan((lat * Math.PI) / 180) + 1 / Math.cos((lat * Math.PI) / 180)) / Math.PI) / 2) * 2 ** z)];
   async function downloadArea(map, layers, onProgress) {
     const bnd = map.getBounds(), tiles = [];
@@ -145,6 +146,24 @@
       const TILE_OPTS = { updateWhenIdle: false, updateWhenZooming: true, keepBuffer: 4 };
       Object.entries(TILE_SOURCES).forEach(([k, s]) => (bases[k] = L.tileLayer(s.url, { maxZoom: 19, maxNativeZoom: s.max, attribution: s.attr, ...TILE_OPTS })));
       if (!window.IL_BUNDLED) bases.Satellite.addTo(map); // preview sandbox can't load remote tiles
+      map.attributionControl.setPrefix(`IceLog v${IL.VERSION} · Leaflet`);     // so you can always tell which version is running
+      // when you stop moving, quietly load the next two zoomed-out levels around the view, so pulling back
+      // (or the snap after a pinch) shows imagery straight away instead of black gaps. USGS tiles only (OK to cache).
+      let prefetchT = null;
+      map.on('moveend', () => {
+        clearTimeout(prefetchT);
+        prefetchT = setTimeout(() => {
+          const name = Object.keys(bases).find((k) => map.hasLayer(bases[k])), src = TILE_SOURCES[name];
+          if (!src?.cacheable || !navigator.onLine || window.IL_BUNDLED || replay) return;
+          const b = map.getBounds().pad(0.75), z = Math.round(map.getZoom()), urls = [];
+          for (const zz of [z - 1, z - 2]) {
+            if (zz < 3 || zz > src.max) continue;
+            const [x0, y0] = tileXY(b.getNorth(), b.getWest(), zz), [x1, y1] = tileXY(b.getSouth(), b.getEast(), zz);
+            for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) urls.push(src.url.replace('{z}', zz).replace('{x}', x).replace('{y}', y));
+          }
+          urls.filter((u) => !PREFETCHED.has(u)).slice(0, 60).forEach((u) => { PREFETCHED.add(u); fetch(u, { mode: 'no-cors' }).catch(() => PREFETCHED.delete(u)); });
+        }, 700);
+      });
       map.createPane('imagery').style.zIndex = 250;        // recent satellite sits over the basemap, under depth + markers
 
       // --- my depth map (from holes) ---

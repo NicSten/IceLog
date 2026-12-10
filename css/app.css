@@ -183,3 +183,5 @@ details.sci p{margin:4px 0}
 .sci-t{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0}
 .sci-t td{padding:5px 4px;border-top:1px solid var(--line)}
 .sci-t td:last-child{text-align:right;font-weight:800;white-space:nowrap;width:44px}
+/* "New version ready" bar */
+.updbar{position:fixed;left:12px;right:12px;bottom:calc(var(--navh) + 12px + env(safe-area-inset-bottom));z-index:3500;border:0;border-radius:14px;padding:14px 16px;background:var(--ice,#7cc8f0);color:#04121d;font:800 15px system-ui;box-shadow:0 8px 24px #000a;cursor:pointer}

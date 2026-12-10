@@ -3,8 +3,16 @@
    RELEASE CHECKLIST: bump IL.VERSION here AND VERSION in sw.js ('icelog-v' + same number), and add an entry on top.
    build.py refuses to build if they don't match. */
 (function (IL) {
-  IL.VERSION = '0.12.0';
+  IL.VERSION = '0.12.1';
   IL.CHANGELOG = [
+    {
+      v: '0.12.1', date: '2026-12-09', title: 'Updates arrive right away',
+      items: [
+        ['⬆', 'Tap to update', 'When a new version has downloaded, a bar at the bottom says “New version ready — tap to update”. If the app is in the background it just updates itself. No more running an old version for days.'],
+        ['🔢', 'Version on the map', 'The version you’re running is shown in the bottom-right corner of the map.'],
+        ['🛰', 'No black gaps when zooming out', 'After you stop moving, the map quietly loads the zoomed-out view around you, so pulling back or letting go of a pinch shows imagery straight away.'],
+      ],
+    },
     {
       v: '0.12.0', date: '2026-12-09', title: 'Chart overlay moves with the map',
       items: [
