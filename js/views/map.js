@@ -140,7 +140,10 @@
       IL.applyFeatures(el);
       const map = L.map('map', { zoomControl: false, attributionControl: true }).setView([lake.lat, lake.lon], 13);
       const bases = {};
-      Object.entries(TILE_SOURCES).forEach(([k, s]) => (bases[k] = L.tileLayer(s.url, { maxZoom: 19, maxNativeZoom: s.max, attribution: s.attr })));
+      // phones default to loading tiles only after a gesture ends (updateWhenIdle) → the basemap lagged behind the
+      // chart overlay. Load while panning/zooming and keep a wider ring of tiles around the screen.
+      const TILE_OPTS = { updateWhenIdle: false, updateWhenZooming: true, keepBuffer: 4 };
+      Object.entries(TILE_SOURCES).forEach(([k, s]) => (bases[k] = L.tileLayer(s.url, { maxZoom: 19, maxNativeZoom: s.max, attribution: s.attr, ...TILE_OPTS })));
       if (!window.IL_BUNDLED) bases.Satellite.addTo(map); // preview sandbox can't load remote tiles
       map.createPane('imagery').style.zIndex = 250;        // recent satellite sits over the basemap, under depth + markers
 
@@ -333,7 +336,7 @@
         IL.$('#bSat').classList.toggle('pri', img.on && !!img.date);
         if (!img.on || !img.date || window.IL_BUNDLED) return;
         const s = IL.imagery.SOURCES[img.src];
-        imgLayer = L.tileLayer(IL.imagery.url(img.src, img.date), { pane: 'imagery', maxZoom: 19, maxNativeZoom: s.max, minZoom: 3, opacity: img.op, attribution: `NASA GIBS · ${s.name} ${img.date}` }).addTo(map);
+        imgLayer = L.tileLayer(IL.imagery.url(img.src, img.date), { pane: 'imagery', updateWhenIdle: false, keepBuffer: 4, maxZoom: 19, maxNativeZoom: s.max, minZoom: 3, opacity: img.op, attribution: `NASA GIBS · ${s.name} ${img.date}` }).addTo(map);
       };
       showImagery();
       IL.$('#bSat').onclick = async () => {

@@ -3,8 +3,15 @@
    RELEASE CHECKLIST: bump IL.VERSION here AND VERSION in sw.js ('icelog-v' + same number), and add an entry on top.
    build.py refuses to build if they don't match. */
 (function (IL) {
-  IL.VERSION = '0.11.0';
+  IL.VERSION = '0.12.0';
   IL.CHANGELOG = [
+    {
+      v: '0.12.0', date: '2026-12-09', title: 'Chart overlay moves with the map',
+      items: [
+        ['🗺', 'No more lag', 'The DNR chart overlay now pinches, zooms and pans together with the map instead of vanishing and jumping into place after you let go.'],
+        ['⚡', 'Map loads while you move', 'Map tiles now load during a pan or zoom (and keep a wider area ready around the screen), so the basemap doesn’t fall behind the overlay.'],
+      ],
+    },
     {
       v: '0.11.0', date: '2026-12-08', title: 'The math behind the bite score',
       items: [
