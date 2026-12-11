@@ -10,6 +10,7 @@
     contours(fc) {
       const max = IL.mapkit.maxDepth(fc);
       const lines = L.geoJSON(fc, {
+        attribution: IL.CREDIT_DNR,
         style: (f) => ({ color: depthColor(f.properties.depth, max), weight: f.properties.depth % 10 === 0 ? 2.2 : 1.2, opacity: 0.95 }),
         onEachFeature: (f, l) => l.bindTooltip(`${f.properties.depth} ft`, { sticky: true }),
       });
@@ -35,7 +36,7 @@
     outline(fc) {
       return L.geoJSON(fc, { style: (f) => (f.properties?.island === 'Y'
         ? { color: '#e8f1f8', weight: 1.5, fillColor: '#2c3a2a', fillOpacity: 0.9 }
-        : { color: '#e8f1f8', weight: 3, fillColor: '#7cc8f0', fillOpacity: 0.07 }), interactive: false });
+        : { color: '#e8f1f8', weight: 3, fillColor: '#7cc8f0', fillOpacity: 0.07 }), interactive: false, attribution: IL.CREDIT_DNR });
     },
 
     // big dark polygon with the lake cut out → only the selected lake stays bright

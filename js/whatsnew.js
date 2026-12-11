@@ -3,8 +3,17 @@
    RELEASE CHECKLIST: bump IL.VERSION here AND VERSION in sw.js ('icelog-v' + same number), and add an entry on top.
    build.py refuses to build if they don't match. */
 (function (IL) {
-  IL.VERSION = '0.14.1';
+  IL.VERSION = '0.15.0';
+  IL.CREDIT_DNR = 'Depth data: MN DNR';   // shown in the map corner whenever DNR contours, outlines or charts are on (DNR data license asks for credit)
   IL.CHANGELOG = [
+    {
+      v: '0.15.0', date: '2026-12-11', title: 'Data credits & ice safety',
+      items: [
+        ['ℹ', 'About IceLog', 'Tap the version number in the bottom-right corner of the map to open What’s new. At the bottom: where every map layer and number comes from, and a short safety note.'],
+        ['🏷', 'Credit where it’s due', 'The map corner now says “Depth data: MN DNR” whenever DNR contours, lake outlines or a depth chart are showing.'],
+        ['⚠', 'Not for navigation', 'Depths and charts are estimates from old DNR surveys. IceLog can’t tell you if ice is safe: check it yourself as you go.'],
+      ],
+    },
     {
       v: '0.14.1', date: '2026-12-09', title: 'Fix: + Waypoint button sometimes ignored taps',
       items: [
@@ -122,10 +131,27 @@
   const card = (e, open = true) => `<div class="card"><h3>${IL.esc(e.title)} <span class="act">v${e.v} · ${IL.fmtDate(e.date + 'T12:00')}</span></h3>
     ${open ? `<div class="list">${e.items.map(([ic, h, t]) => `<div class="it" style="align-items:flex-start"><div class="sp" style="background:var(--bg2);color:var(--ice)">${ic}</div><div class="main"><b>${IL.esc(h)}</b><span style="white-space:normal">${IL.esc(t)}</span></div></div>`).join('')}</div>` : ''}</div>`;
 
+  // About: safety note + where every layer and number comes from (needed before sharing the app with anyone)
+  const SOURCES = [
+    ['Depth contours, lake outlines, scanned depth charts, lake surveys, public accesses', 'Minnesota Department of Natural Resources (MN DNR). Used under the MN DNR data license; IceLog is not made or endorsed by the DNR.'],
+    ['Satellite and topo basemaps', 'USGS The National Map (public domain).'],
+    ['Recent satellite dates', 'NASA GIBS: Sentinel-2, Landsat, VIIRS (public domain).'],
+    ['Street map', '© OpenStreetMap contributors.'],
+    ['Weather and pressure', 'Open-Meteo.com (CC BY 4.0).'],
+    ['Red Lake Nation boundary', 'US Census Bureau TIGERweb.'],
+    ['Sun and moon times', 'Worked out on your phone (SunCalc).'],
+    ['Map engine', 'Leaflet (BSD-2).'],
+  ];
+  const about = () => `<div class="card"><h3>About IceLog</h3>
+    <p class="sm" style="white-space:normal;margin:0 0 8px"><b>⚠ Not for navigation.</b> Depths, contours and charts are estimates from DNR surveys that can be decades old. IceLog can’t see the ice: check thickness yourself every few steps, and follow the <a href="https://www.dnr.state.mn.us/safety/ice/thickness.html" target="_blank" rel="noopener">DNR ice safety guidelines</a>.</p>
+    <p class="sm muted" style="white-space:normal;margin:0 0 8px">Your waypoints and settings stay on this phone. No account, no tracking.</p>
+    <div class="list">${SOURCES.map(([h, t]) => `<div class="it" style="align-items:flex-start"><div class="main"><b>${IL.esc(h)}</b><span style="white-space:normal">${IL.esc(t)}</span></div></div>`).join('')}</div></div>`;
+
   IL.views.whatsnew = {
     async render(el) {
-      el.innerHTML = IL.header('What’s new', `You’re on v${IL.VERSION}`, '<a class="pill" href="#more" style="text-decoration:none">‹ More</a>') +
-        `<div class="wrap">${IL.CHANGELOG.map((e) => card(e)).join('')}</div>`;
+      const back = IL.viewAllowed('more') ? '<a class="pill" href="#more" style="text-decoration:none">‹ More</a>' : `<a class="pill" href="#${IL.FEATURES.home}" style="text-decoration:none">‹ Map</a>`;
+      el.innerHTML = IL.header('What’s new', `You’re on v${IL.VERSION}`, back) +
+        `<div class="wrap">${IL.CHANGELOG.map((e) => card(e)).join('')}${about()}</div>`;
       await IL.db.setting('seenVersion', IL.VERSION);
     },
   };

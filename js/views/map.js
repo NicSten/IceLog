@@ -148,7 +148,7 @@
       const TILE_OPTS = { updateWhenIdle: false, updateWhenZooming: true, keepBuffer: 4 };
       Object.entries(TILE_SOURCES).forEach(([k, s]) => (bases[k] = L.tileLayer(s.url, { maxZoom: 19, maxNativeZoom: s.max, attribution: s.attr, ...TILE_OPTS })));
       if (!window.IL_BUNDLED) bases.Satellite.addTo(map); // preview sandbox can't load remote tiles
-      map.attributionControl.setPrefix(`IceLog v${IL.VERSION} · Leaflet`);     // so you can always tell which version is running
+      map.attributionControl.setPrefix(`<a href="#whatsnew">IceLog v${IL.VERSION} · About</a>`);     // version you're running; tap → What's new + data credits + safety
       // when you stop moving, quietly load the next two zoomed-out levels around the view, so pulling back
       // (or the snap after a pinch) shows imagery straight away instead of black gaps. USGS tiles only (OK to cache).
       let prefetchT = null;
@@ -191,7 +191,7 @@
       const lakeMaxDepth = Math.max(dnrLayer?.maxDepth || 0, IL.state.depthRange?.[1] || 0, lake.maxDepthFt || 0) || 30;
       // --- no-go zones (Red Lake Nation waters) ---
       const nogo = await IL.lakes.noGoZones();
-      if (nogo && IL.feat('nogo')) overlays['No-go (tribal waters)'] = L.geoJSON(nogo, { style: { color: '#ff5468', weight: 2, fillColor: '#ff5468', fillOpacity: 0.12, dashArray: '6 6' } }).addTo(map);
+      if (nogo && IL.feat('nogo')) overlays['No-go (tribal waters)'] = L.geoJSON(nogo, { attribution: 'Boundary: US Census', style: { color: '#ff5468', weight: 2, fillColor: '#ff5468', fillOpacity: 0.12, dashArray: '6 6' } }).addTo(map);
       // --- public water access (DNR) ---
       const accessLayer = L.layerGroup();
       if (IL.feat('access')) overlays['Public access'] = accessLayer.addTo(map);
