@@ -43,6 +43,7 @@
       this._update();
     },
     onRemove() { this._img.remove(); },
+    getAttribution() { return IL.CREDIT_DNR; },   // scanned DNR chart → credit MN DNR in the map corner
     setCorners(c) { this._c = c; this._update(); },
     setOpacity(o) { this._op = o; if (this._img) this._img.style.opacity = o; },
     _place(p) {       // p(latlng) → layer point
