@@ -130,6 +130,7 @@ window.IL = window.IL || { views: {}, state: {} };
     if (window.IL_BUNDLED && !(await IL.db.count('catches'))) await IL.demo.seed();
     else if (!(await IL.db.count('lakes'))) { await IL.demo.defaults(); await IL.db.setting('firstRun', true); }
     await IL.lakes.loadIndex();
+    if (await IL.welcome?.shouldShow()) history.replaceState(null, '', '#welcome');   // fresh install: pick your lake first
     setTimeout(() => IL.lakes.prefetchCharts(), 4000);
     IL.mountNav();
     window.addEventListener('hashchange', IL.render);
