@@ -1,37 +1,58 @@
 # IceLog 🎣
 
-Offline-first ice fishing app for Android (installable PWA). Built for **Upper Red Lake, MN**, works on any Minnesota lake.
+**A free ice fishing map for Minnesota lakes.** DNR depth lines on your GPS map, your own spots, and a 16-day bite outlook. Works on the ice with no signal. No account, no ads.
 
-- **On Ice** — session clock, tip-up flag timers, conditions + barometer trend, bite windows, catch list
-- **Map** — opens in a clean *Look* mode (just the map, ◎ to center on you, ⚙ Tools for everything else; it remembers your choice). Live GPS, track, waypoints, distance back to the truck, depth map built from your drilled holes, DNR contours, Red Lake Nation no-go alarm, offline satellite/topo maps
-  - **⇕ Depth range** — light up every spot between two depths (hole map + DNR contours); "Match this hole" finds more water like where you're sitting
-  - **➤ Navigate** — tap any waypoint, spot, catch or access → arrow, distance and a buzz when you arrive (tap *to truck* to head back)
-  - **📏 Measure** — tap two points for distance + bearing
-  - **⚓ Public access** — DNR water access sites around the lake
-  - **🛰 Recent satellite** — NASA Sentinel-2 / Landsat (30 m) and VIIRS daily imagery by date, to check ice-up and open water. Free, no key; saved offline with ⤓
-- **Alerts** (On Ice) — keep the screen on, tip-up check alarm (15–45 min), vehicle-move timer (2 h, warns at 1 h 50), ice-hazard proximity alarm. Buzz + beep + notification; they work on any screen but only while the app is awake, so leave *Keep screen on* on and dim instead of locking
-  - **⚠ Ice hazards** (Map → + Waypoint) — pressure ridges, cracks, thin ice, open water, slush; trace lines by tapping along them. Marks fade over 2 weeks (*Still there* refreshes), and the nav card warns if your straight line crosses one
-- **Share & import** — ⤴ on any map pin sends a link (opens in IceLog, or Google Maps for friends without it); More → *Share & import* exports a lake as GPX (Garmin, onX, Navionics, Google Earth) and imports GPX/KML — points are filed under whichever lake they're on, duplicates skipped
-- **Past trips** (More) — every session with its GPS track; tap to replay the day with catches popping up in order
-- **Explore** — 📍 *Near me* (25/50/100 mi) ranks lakes by DNR catch rate for the species you pick, and lists each lake's public accesses
-- **Log** — glove-friendly catch logger with Upper Red's limit check (4 walleye, only 1 over 17")
-- **Moon** — phase, moonrise/set, solunar windows, 14-day outlook, and whether the moon actually matters in *your* catch log
-- **Season** — species mix, bite-time heatmap, barometer, best lures, lakes, PBs
-- **Ice / Lake info / Gear / Backup** under More
+**Open it:** https://nicsten.github.io/IceLog/
 
-Everything is stored on the phone (IndexedDB). No account, no server. Full design notes in [`SPEC.md`](SPEC.md).
+![IceLog](og.png)
 
+## What it does
 
-> **Right now (v0.9):** the app is stripped down to the map + DNR depth-chart overlay while that part gets polished. Every other feature below is switched off, not removed: see `js/features.js` to turn things back on.
+- **Depth on your GPS map**: MN DNR depth contours over satellite or topo maps for lakes the DNR has mapped, plus the scanned DNR lake chart for a few big lakes so far.
+- **Depth where you're standing**: the top of the map shows the estimated depth under your GPS dot. Press and hold anywhere for the depth there.
+- **Waypoints**: drop spots, rock piles, humps, drop-offs, weeds, your truck and shack. Drag to move, tap to rename or delete. The map shows how far it is back to the truck.
+- **Plan**: 16-day forecast with a bite score for each day, and how that score is worked out.
+- **Explore**: search every DNR-surveyed lake, see lakes near you, filter to lakes the DNR has netted.
+- **Upper Red Lake**: Red Lake Nation waters are marked on the map.
 
-## Install on your phone
+## Install it on your phone
 
-1. Repo → **Settings → Pages** → Source: *Deploy from a branch* → Branch `main`, folder `/ (root)` → Save.
-2. Wait ~1 min, open `https://<your-username>.github.io/<repo-name>/` in Chrome on the phone.
-3. ⋮ menu → **Install app** (or *Add to Home screen*). Allow location when asked.
-4. First launch: **Load demo data** to look around, or **Start fresh**.
+**Android (Chrome):** open the link, tap ⋮ → **Install app** (or **Add to Home screen**), allow location.
 
-Before each trip, on Wi-Fi: Map → zoom to your area → **⤓** to save the map offline.
+**iPhone (Safari):** open the link, tap **Share** → **Add to Home Screen**, then open IceLog from the home screen and allow location.
+
+**Before you head out:** open IceLog at home on Wi-Fi and look at your lake once. The depth lines and chart are saved on the phone for when there's no signal.
+
+## ⚠ Safety
+
+IceLog is **not for navigation** and **can't tell you if ice is safe**. Depths and charts are estimates from DNR surveys that can be decades old. Check ice thickness yourself as you go and follow the [DNR ice thickness guidelines](https://www.dnr.state.mn.us/safety/ice/thickness.html).
+
+## Privacy
+
+No account, no ads, no tracking. Your waypoints, trips and settings are stored only on your phone. To draw the map, IceLog asks USGS (map tiles), MN DNR (depth lines and outline for the lake), Open-Meteo (weather for the lake you plan) and NASA (satellite dates) for the area you're looking at. They see the area or lake, not who you are or your waypoints.
+
+## Found a bug or have an idea?
+
+Open an issue: https://github.com/NicSten/IceLog/issues
+
+## Data and credits
+
+Depth contours, lake outlines, scanned depth charts, lake surveys and public accesses: **Minnesota Department of Natural Resources**, used under the MN DNR data license. IceLog is not made or endorsed by the DNR. Basemaps: USGS The National Map. Satellite dates: NASA GIBS. Weather: Open-Meteo.com (CC BY 4.0). Red Lake Nation boundary: US Census TIGERweb. Map engine: Leaflet. Sun and moon: SunCalc.
+
+Plans for the app: [ROADMAP.md](ROADMAP.md).
+
+---
+
+# For developers
+
+Plain JavaScript PWA, no build step, hosted on GitHub Pages from `main`. Read [`CLAUDE.md`](CLAUDE.md) before changing anything (What's new entry + version bump on every user-visible release; feature switches in `js/features.js`). Every PR runs the **Check** workflow. Design notes: [`SPEC.md`](SPEC.md). Plan and task list: [`ROADMAP.md`](ROADMAP.md).
+
+> **Right now:** the app is stripped down to the map, DNR depth, waypoints, Plan and Explore while those get polished. Other features (On Ice dashboard, catch log, alerts, tracks, navigate, offline area save…) are switched off, not removed: see `js/features.js`.
+
+## Host your own copy
+
+1. Fork the repo → **Settings → Pages** → Source: *Deploy from a branch* → Branch `main`, folder `/ (root)` → Save.
+2. Wait about a minute, then open `https://<your-username>.github.io/<repo-name>/`.
 
 ## Load real DNR data (run on your PC)
 
@@ -43,7 +64,7 @@ git add data && git commit -m "DNR refresh" && git push
 ```
 
 Open the app once with signal afterward so it caches the new files. DNR endpoints are public but undocumented; if one changes, the script says which URL failed.
-> DNR lake data is fine for personal use; commercial reuse requires the DNR license agreement.
+> MN DNR data license: credit MNDNR on anything derived from it; the data may not be resold or displayed for commercial purposes. See ROADMAP.md section 10.
 
 ## Run locally
 
@@ -54,7 +75,7 @@ python build.py                 # → dist/demo.html, single-file demo with samp
 
 ## Update the app
 
-Edit files → bump `VERSION` in `sw.js` → commit + push. The phone picks it up the next time it opens with signal (close and reopen once).
+Edit files → add a What's new entry and bump `IL.VERSION` (`js/whatsnew.js`) and `VERSION` (`sw.js`) → `python3 build.py` → open a PR. The phone picks it up the next time it opens with signal.
 
 ## Layout
 
