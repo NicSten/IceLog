@@ -46,16 +46,21 @@
       IL.lakes.records = j || IL.RECORDS_SEED || []; IL.lakes.recordsSource = j ? 'DNR' : 'built-in';
       return IL.lakes.records;
     },
-    // DNR depth contours + lake outline for ANY lake: bundled file → live DNR map service → cached on the phone for offline
+    // DNR depth contours + lake outline for ANY lake: bundled file → live DNR map service → cached on the phone for offline.
+    // Returns GeoJSON, null if DNR has no map for the lake, undefined if it couldn't be loaded (no signal / DNR down).
     async contours(dow) { return dow ? IL.lakes.geo(dow, 'contours') : null; },
     async outline(dow) { return dow ? IL.lakes.geo(dow, 'outline') : null; },
     async geo(dow, kind) {
       const key = `${kind}:${dow}`;
       const hit = await IL.db.get('geo', key);
-      if (hit) return hit.data;                                   // cached (incl. "none" = DNR has no map)
+      // cached (incl. "none" = DNR has no map) — but a cached "none" for a lake the index says HAS contours was a
+      // failed load from an older version, so try again when online
+      const expected = (IL.lakes.index || []).find((l) => l.dow === dow)?.hasContours;
+      if (hit && !(hit.data === null && expected && navigator.onLine)) return hit.data;
       if (window.IL_BUNDLED) return null;
       let data = await cacheJSON(`data/lakes/${dow}.${kind}.json`);
-      if (!data && navigator.onLine) data = await IL.lakes.dnrQuery(dow, kind);
+      // offline with nothing bundled/cached: undefined = "couldn't load, try again", never saved as "no map"
+      if (!data) data = navigator.onLine ? await IL.lakes.dnrQuery(dow, kind) : undefined;
       if (data !== undefined) await IL.db.put('geo', { key, data, at: Date.now() });
       return data;
     },
