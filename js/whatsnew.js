@@ -3,9 +3,15 @@
    RELEASE CHECKLIST: bump IL.VERSION here AND VERSION in sw.js ('icelog-v' + same number), and add an entry on top.
    build.py refuses to build if they don't match. */
 (function (IL) {
-  IL.VERSION = '0.16.0';
+  IL.VERSION = '0.16.1';
   IL.CREDIT_DNR = 'Depth data: MN DNR';   // shown in the map corner whenever DNR contours, outlines or charts are on (DNR data license asks for credit)
   IL.CHANGELOG = [
+    {
+      v: '0.16.1', date: '2026-12-14', title: 'Streets map removed',
+      items: [
+        ['🗺', 'Two basemaps', 'The ▤ layer list now has Satellite and Topo. Streets is gone: its map server doesn’t allow offline use or apps like this. Topo already shows roads and landings.'],
+      ],
+    },
     {
       v: '0.16.0', date: '2026-12-14', title: 'Better install and link previews',
       items: [
@@ -144,7 +150,6 @@
     ['Depth contours, lake outlines, scanned depth charts, lake surveys, public accesses', 'Minnesota Department of Natural Resources (MN DNR). Used under the MN DNR data license; IceLog is not made or endorsed by the DNR.'],
     ['Satellite and topo basemaps', 'USGS The National Map (public domain).'],
     ['Recent satellite dates', 'NASA GIBS: Sentinel-2, Landsat, VIIRS (public domain).'],
-    ['Street map', '© OpenStreetMap contributors.'],
     ['Weather and pressure', 'Open-Meteo.com (CC BY 4.0).'],
     ['Red Lake Nation boundary', 'US Census Bureau TIGERweb.'],
     ['Sun and moon times', 'Worked out on your phone (SunCalc).'],
