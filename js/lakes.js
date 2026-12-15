@@ -112,6 +112,21 @@
       return true;
     },
     stop() { if (IL.gps.watchId != null) navigator.geolocation.clearWatch(IL.gps.watchId); IL.gps.watchId = null; },
+    // where to turn location back on once it's been blocked — differs by phone and by browser tab vs installed app
+    helpSteps() {
+      const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+      const app = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+      const steps = ios
+        ? ['Open the <b>Settings</b> app → <b>Privacy &amp; Security</b> → <b>Location Services</b>, and make sure it’s on.',
+           'Scroll down to <b>Safari Websites</b> and pick <b>While Using the App</b>.',
+           app ? 'Close IceLog fully (swipe it away) and open it again.' : 'In Safari, tap <b>aA</b> in the address bar → <b>Website Settings</b> → <b>Location</b> → <b>Allow</b>.']
+        : /Android/.test(ua)
+          ? ['Pull down from the top of the screen and make sure <b>Location</b> is on.',
+             app ? 'Open <b>Chrome</b> → ⋮ → <b>Settings</b> → <b>Site settings</b> → <b>Location</b>, tap this site and pick <b>Allow</b>.'
+                 : 'Tap the icon left of the web address → <b>Permissions</b> (or <b>Site settings</b>) → <b>Location</b> → <b>Allow</b>.']
+          : ['Allow location for this site in your browser’s settings (usually the icon left of the web address).'];
+      return '<ol style="margin:0;padding-left:20px">' + steps.map((t) => `<li style="margin:3px 0">${t}</li>`).join('') + '</ol><div style="margin-top:4px">Then tap Try again.</div>';
+    },
     async record(sessionId) { IL.gps.track = (await IL.db.get('tracks', 'trk-' + sessionId)) || { id: 'trk-' + sessionId, sessionId, points: [] }; IL.gps.start(); },
   };
 })(window.IL);

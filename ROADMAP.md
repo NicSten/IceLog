@@ -27,7 +27,7 @@ Written 2026-12-11, last updated 2026-12-15. Update this file whenever a phase e
 
 ## 1. Where IceLog is today
 
-**Live version:** v0.17.0 on GitHub Pages (`main`), as of 2026-12-15. Since v0.14.1: DNR data credits + About card + not-for-navigation note (v0.15.0), app icons + link preview + manifest fixes (v0.16.0), OSM Streets removed (v0.16.1), persistent storage + privacy note (v0.16.2), a message + Try again when DNR depth can't load (v0.16.3), welcome screen on first open (v0.17.0). The Check workflow and PR template run on every PR.
+**Live version:** v0.17.0 on GitHub Pages (`main`), as of 2026-12-15; v0.17.1 (readable link colour) and v0.18.0 (location explainer + how to unblock) are on branch `claude/upbeat-pascal-0vyprd`. Since v0.14.1: DNR data credits + About card + not-for-navigation note (v0.15.0), app icons + link preview + manifest fixes (v0.16.0), OSM Streets removed (v0.16.1), persistent storage + privacy note (v0.16.2), a message + Try again when DNR depth can't load (v0.16.3), welcome screen on first open (v0.17.0). The Check workflow and PR template run on every PR.
 
 **What a user sees now** (switches in `js/features.js`):
 
@@ -139,7 +139,7 @@ Goal: someone who has never heard of IceLog can use it without Nic explaining an
 ### 2A. First open
 
 - [x] **2.1 Welcome screen** (first open only): one line on what IceLog does, "Find my lake" (search) and "Lakes near me" buttons, and why it asks for location. Saves the chosen lake as home. Replaces opening on Upper Red. Size M. Backlog T6. Done v0.17.0 (#36).
-- [ ] **2.2 Location permission explainer** shown before the browser prompt; a clear message and a "Try again" if it's denied. Size S.
+- [x] **2.2 Location permission explainer** shown before the browser prompt; a clear message and a "Try again" if it's denied. Size S. Done v0.18.0 (`gpsHelp` switch; steps for iPhone / Android in `IL.gps.helpSteps` in `js/lakes.js`).
 - [ ] **2.3 Empty states**: lake with no contours ("The DNR hasn't mapped this lake. Drill holes and IceLog builds a depth map"), no signal on first open, DNR service down. Size S. *DNR down / no signal on the map done in v0.16.3 (#35); "not mapped" and first-open-offline still to do.*
 - [ ] **2.4 Short tips** on first use of each control (overlay, waypoint, press-and-hold depth), shown once. Size S.
 

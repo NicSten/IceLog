@@ -3,9 +3,16 @@
    RELEASE CHECKLIST: bump IL.VERSION here AND VERSION in sw.js ('icelog-v' + same number), and add an entry on top.
    build.py refuses to build if they don't match. */
 (function (IL) {
-  IL.VERSION = '0.17.1';
+  IL.VERSION = '0.18.0';
   IL.CREDIT_DNR = 'Depth data: MN DNR';   // shown in the map corner whenever DNR contours, outlines or charts are on (DNR data license asks for credit)
   IL.CHANGELOG = [
+    {
+      v: '0.18.0', date: '2026-12-15', title: 'Help turning on location',
+      items: [
+        ['📍', 'Location explained first', 'Before the phone asks for your location, the map now says why IceLog wants it (to show where you are and the depth under you) and that it stays on your phone. Tap Turn on when you’re ready.'],
+        ['🔓', 'Location blocked?', 'If location is blocked, the map says so under the lake name. Tap How to fix for the steps on your phone, then Try again. You can also tap the GPS chip at the top right to bring this back.'],
+      ],
+    },
     {
       v: '0.17.1', date: '2026-12-15', title: 'Easier-to-read links',
       items: [
