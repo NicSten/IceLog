@@ -33,7 +33,7 @@ Written 2026-12-11. Update this file whenever a phase ends or a decision is made
 
 | On | Built but switched off |
 |---|---|
-| Full-screen map (USGS satellite / topo, OSM streets) | On Ice dashboard, tip-up timers, alerts |
+| Full-screen map (USGS satellite / topo) | On Ice dashboard, tip-up timers, alerts |
 | DNR depth contours + lake outline | Catch log, Season insights, Moon screen |
 | Scanned DNR depth chart overlay with hand alignment | + Hole depth (your own depth map from drilled holes) |
 | Depth under your GPS / any pressed point (from contours) | Save area offline (⤓), recent satellite dates |
@@ -263,7 +263,7 @@ Each task is one PR, sized for a smaller model. Each must follow section 3 (What
 
 | ID | Task | Files | Done when | Size |
 |---|---|---|---|---|
-| S1 | Check on a phone that a lake without a bundled contour file (any metro lake, e.g. Snail Lake in Ramsey County) loads DNR contours live; report the result | none (testing) | Result written in an issue or this file | S (Nic or a session with a browser) |
+| S1 | Check on a phone that a lake without a bundled contour file (e.g. Lake Minnetonka, Hennepin County, DOW 27013300; Snail Lake is bundled, so it doesn't test this) loads DNR contours live; report the result | none (testing) | Result written in an issue or this file | S (Nic or a session with a browser) |
 | T1 | GitHub Action: `build.py`, `node --check js/**/*.js`, JSON validity check on PRs | `.github/workflows/check.yml` | Action runs green on a PR | S |
 | T2 | Playwright smoke test: serve repo, open app at 390×844, wait for map, fail on console errors, upload screenshot | `.github/workflows/check.yml`, `tools/smoke.mjs` | Fails when a JS error is introduced, passes on main | M |
 | T3 | PR template with Before / After / How / What's new / tested on phone | `.github/pull_request_template.md` | Template shows on new PRs | S |

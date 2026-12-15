@@ -2,10 +2,9 @@
    depth-range highlight, navigate-to, measure, public access, recent satellite imagery, and trip replay (#map?replay=<sessionId>) */
 (function (IL) {
   const TILE_SOURCES = {
-    // USGS National Map = public domain, OK to cache for offline. OSM is view-only (no bulk prefetch).
+    // USGS National Map = public domain, OK to cache for offline. (OSM streets removed in v0.16.1: its tile server forbids offline use.)
     Satellite: { url: 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}', attr: 'USGS The National Map', max: 16, cacheable: true },
     Topo: { url: 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}', attr: 'USGS The National Map', max: 16, cacheable: true },
-    Streets: { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attr: '© OpenStreetMap', max: 19, cacheable: false },
   };
   const DEPTH_COLORS = ['#cfeefe', '#9fdcf6', '#6cc2ec', '#3e9bd0', '#2a78b0', '#1d5a8f', '#14406d', '#0c2b4d'];
   const ZONE = [79, 209, 139];             // depth-range highlight color (#4fd18b)
