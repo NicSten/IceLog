@@ -3,9 +3,15 @@
    RELEASE CHECKLIST: bump IL.VERSION here AND VERSION in sw.js ('icelog-v' + same number), and add an entry on top.
    build.py refuses to build if they don't match. */
 (function (IL) {
-  IL.VERSION = '0.16.2';
+  IL.VERSION = '0.16.3';
   IL.CREDIT_DNR = 'Depth data: MN DNR';   // shown in the map corner whenever DNR contours, outlines or charts are on (DNR data license asks for credit)
   IL.CHANGELOG = [
+    {
+      v: '0.16.3', date: '2026-12-15', title: 'No more blank lakes',
+      items: [
+        ['📶', 'Depth map retry', 'If the DNR depth map can’t load (no signal, or the DNR site is busy), the map now says so under the lake name, with a Try again button. Once it loads it stays on your phone.'],
+      ],
+    },
     {
       v: '0.16.2', date: '2026-12-14', title: 'Your spots stay put',
       items: [

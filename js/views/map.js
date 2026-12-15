@@ -105,7 +105,8 @@
             <div><b id="dDepth" style="font-size:17px">–</b><div class="muted" id="dDepthK">est. depth</div></div>
             <div><b id="dSpeed" style="font-size:17px">–</b><div class="muted">mph</div></div>
           </div>
-          <div id="geoWarn" class="sm bad" style="margin-top:6px;display:none"></div>`}
+          <div id="geoWarn" class="sm bad" style="margin-top:6px;display:none"></div>
+          <div id="dnrWarn" class="row between sm" data-f="contours" style="margin-top:6px;gap:8px;display:none"><span class="bad" id="dnrWarnTxt"></span><button class="btn sm" id="dnrRetry" style="flex:none">Try again</button></div>`}
         </div>
         <div class="card" id="navCard" style="margin:0;padding:10px 12px;background:#10301fee;border-color:var(--good);display:none">
           <div class="row" style="gap:12px">
@@ -184,6 +185,12 @@
       // depth at any point, read off the DNR contour lines (js/depthcalc.js) — null on lakes without contours (e.g. Upper Red)
       const dm = IL.feat('depthReadout') && dnr ? IL.depthModel(dnr, ldow) : null;
       const depthHere = (lat, lon) => { const r = dm?.at(lat, lon); return r ? { r, label: dm.label(r), detail: dm.detail(r) } : null; };
+      // the depth map couldn't be loaded (no signal, or the DNR site is down): say so and offer a retry instead of a blank lake
+      if (ldow && (dnr === undefined || outl === undefined) && IL.feat('contours') && IL.$('#dnrWarn')) {
+        IL.$('#dnrWarnTxt').textContent = navigator.onLine ? 'Couldn’t load the DNR depth map — the DNR site may be busy.' : 'No signal — the DNR depth map loads once you’re online, then stays on your phone.';
+        IL.$('#dnrWarn').style.display = '';
+        IL.$('#dnrRetry').onclick = () => { IL.toast('Trying again…'); IL.render(); };
+      }
       if (outl && IL.feat('outline')) overlays['Lake outline'] = IL.mapkit.outline(outl).addTo(map);
       let dnrLayer = null;
       if (dnr && IL.feat('contours')) { dnrLayer = IL.mapkit.contours(dnr); overlays['DNR depth map'] = dnrLayer.addTo(map); if (bandOn()) dnrLayer.setBand(band); }
