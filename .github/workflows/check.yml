@@ -1,0 +1,48 @@
+# Runs on every pull request: release checks, JS syntax, valid JSON. Keeps updates from helpers safe to merge.
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths-ignore: ["data/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Release check (versions match + What's new entry)
+        run: python3 build.py
+      - name: JavaScript syntax
+        run: |
+          find js sw.js -name '*.js' -print0 | xargs -0 -n1 node --check
+      - name: Every JS file is in index.html and the offline cache
+        run: |
+          fail=0
+          for f in $(find js -name '*.js' | sort); do
+            grep -q "src=\"$f\"" index.html || { echo "::error::$f is not loaded in index.html"; fail=1; }
+            grep -q "'$f'" sw.js || { echo "::error::$f is missing from SHELL in sw.js (won't work offline)"; fail=1; }
+          done
+          exit $fail
+      - name: JSON files are valid
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, sys
+          bad = []
+          for p in [pathlib.Path("manifest.webmanifest"), *pathlib.Path("data").rglob("*.json")]:
+              try: json.loads(p.read_text())
+              except Exception as e: bad.append(f"{p}: {e}")
+          print("\n".join(bad) or "all JSON valid")
+          sys.exit(1 if bad else 0)
+          PY
