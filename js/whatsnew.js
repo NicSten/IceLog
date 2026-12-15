@@ -3,9 +3,17 @@
    RELEASE CHECKLIST: bump IL.VERSION here AND VERSION in sw.js ('icelog-v' + same number), and add an entry on top.
    build.py refuses to build if they don't match. */
 (function (IL) {
-  IL.VERSION = '0.15.0';
+  IL.VERSION = '0.16.0';
   IL.CREDIT_DNR = 'Depth data: MN DNR';   // shown in the map corner whenever DNR contours, outlines or charts are on (DNR data license asks for credit)
   IL.CHANGELOG = [
+    {
+      v: '0.16.0', date: '2026-12-14', title: 'Better install and link previews',
+      items: [
+        ['📲', 'Proper app icon', 'IceLog now has full app icons, so Android shows a clean icon on your home screen and offers “Install app”. iPhone gets its own icon too.'],
+        ['🔗', 'Link previews', 'Send the IceLog link in a text or post it on Facebook and it shows a preview: the name, a line about the app and a depth map picture.'],
+        ['🏠', 'Opens on the map', 'The installed app now always opens straight to the map.'],
+      ],
+    },
     {
       v: '0.15.0', date: '2026-12-11', title: 'Data credits & ice safety',
       items: [
