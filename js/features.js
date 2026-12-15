@@ -6,7 +6,7 @@
     home: 'map',                                    // screen the app opens on
     tabs: ['map', 'plan'],                          // bottom tabs; one or none → the bar hides and the map gets the full screen
     //  all tabs: ['ontheice', 'map', 'log', 'plan', 'season', 'more']
-    views: ['map', 'plan', 'explore', 'chart', 'whatsnew'], // screens you can reach (others open the map). Add 'ontheice','log','season','more','trips','lake','ice','moon','import' to restore.
+    views: ['map', 'plan', 'explore', 'chart', 'whatsnew', 'welcome'], // screens you can reach (others open the map). Add 'ontheice','log','season','more','trips','lake','ice','moon','import' to restore.
     on: {
       // ---- map buttons ----
       chart: true,          // 📄 DNR chart: overlay opacity / align panel (or full-screen chart if no overlay)
