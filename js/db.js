@@ -7,8 +7,17 @@
 
   const req = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 
+  // stores holding things the user made: the first save asks the browser to keep IceLog's storage even when the phone is low on space
+  const USER_DATA = ['spots', 'waypoints', 'holes', 'catches', 'sessions', 'ice', 'tracks', 'plans'];
+  let keepAsked = false;
+
   const db = {
     mode: 'memory',
+    keep() {
+      if (keepAsked || !idb || !navigator.storage?.persist) return;
+      keepAsked = true;
+      navigator.storage.persisted().then((on) => on || navigator.storage.persist()).catch(() => {});
+    },
     async open() {
       try {
         if (!('indexedDB' in window) || window.IL_BUNDLED) throw 0; // bundled demo = fresh in-memory data each load
@@ -35,6 +44,7 @@
       return req(idb.transaction(store).objectStore(store).get(id));
     },
     async put(store, obj) {
+      if (USER_DATA.includes(store)) db.keep();
       const key = obj.id ?? obj.key ?? obj.dow;
       if (!key) obj.id = IL.uid();
       if (!idb) { mem[store].set(obj.id ?? obj.key ?? obj.dow, obj); IL.emit('db:' + store, obj); return obj; }

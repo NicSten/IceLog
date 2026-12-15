@@ -3,9 +3,16 @@
    RELEASE CHECKLIST: bump IL.VERSION here AND VERSION in sw.js ('icelog-v' + same number), and add an entry on top.
    build.py refuses to build if they don't match. */
 (function (IL) {
-  IL.VERSION = '0.16.1';
+  IL.VERSION = '0.16.2';
   IL.CREDIT_DNR = 'Depth data: MN DNR';   // shown in the map corner whenever DNR contours, outlines or charts are on (DNR data license asks for credit)
   IL.CHANGELOG = [
+    {
+      v: '0.16.2', date: '2026-12-14', title: 'Your spots stay put',
+      items: [
+        ['💾', 'Safer storage', 'The first time you save a waypoint, IceLog asks the phone to keep its data even when storage runs low, so your spots don’t get cleared.'],
+        ['🔒', 'Privacy note', 'What’s new → About now spells out what stays on your phone and what the map asks other services for.'],
+      ],
+    },
     {
       v: '0.16.1', date: '2026-12-14', title: 'Streets map removed',
       items: [
@@ -157,7 +164,8 @@
   ];
   const about = () => `<div class="card"><h3>About IceLog</h3>
     <p class="sm" style="white-space:normal;margin:0 0 8px"><b>⚠ Not for navigation.</b> Depths, contours and charts are estimates from DNR surveys that can be decades old. IceLog can’t see the ice: check thickness yourself every few steps, and follow the <a href="https://www.dnr.state.mn.us/safety/ice/thickness.html" target="_blank" rel="noopener">DNR ice safety guidelines</a>.</p>
-    <p class="sm muted" style="white-space:normal;margin:0 0 8px">Your waypoints and settings stay on this phone. No account, no tracking.</p>
+    <p class="sm" style="white-space:normal;margin:0 0 4px"><b>🔒 Privacy.</b> No account, no ads, no tracking. Your waypoints, trips and settings are stored only on this phone.</p>
+    <p class="sm muted" style="white-space:normal;margin:0 0 8px">To draw the map, IceLog asks these services for the area you’re looking at: USGS (map tiles), MN DNR (depth lines and outline for the lake), Open-Meteo (weather for the lake you plan) and NASA (satellite dates). They see the area or lake, not who you are or your waypoints.</p>
     <div class="list">${SOURCES.map(([h, t]) => `<div class="it" style="align-items:flex-start"><div class="main"><b>${IL.esc(h)}</b><span style="white-space:normal">${IL.esc(t)}</span></div></div>`).join('')}</div></div>`;
 
   IL.views.whatsnew = {
