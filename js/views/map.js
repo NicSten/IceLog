@@ -80,6 +80,10 @@
       // replay wins, then lake picked from Explore ("Open on GPS map"), then the active session's lake, then home lake
       const picked = IL.state.mapLake && lakes.find((l) => l.dow === IL.state.mapLake || l.id === IL.state.mapLake);
       const lake = (replay && lakes.find((l) => l.id === replay.lakeId)) || picked || (session && lakes.find((l) => l.id === session.lakeId)) || lakes.find((l) => l.primary) || lakes[0];
+      if (!replay && lake) {                                   // remember it for the Recent row in Explore (quick lake swap)
+        const key = lake.dow || lake.id, rec = (await IL.db.setting('recentLakes')) || [];
+        if (rec[0]?.key !== key) IL.db.setting('recentLakes', [{ key, name: lake.name }, ...rec.filter((r) => r.key !== key)].slice(0, 6));
+      }
       const [holes, allCatches, waypoints, tracks, spots] = await Promise.all(['holes', 'catches', 'waypoints', 'tracks', 'spots'].map((s) => IL.db.all(s)));
       const lakeHoles = holes.filter((h) => h.lakeId === lake.id);
       const catches = allCatches.filter((c) => (c.lakeId || spots.find((s) => s.id === c.spotId)?.lakeId) === lake.id && c.lat && (!replay || c.sessionId === replay.id));
