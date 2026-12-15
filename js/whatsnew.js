@@ -3,9 +3,15 @@
    RELEASE CHECKLIST: bump IL.VERSION here AND VERSION in sw.js ('icelog-v' + same number), and add an entry on top.
    build.py refuses to build if they don't match. */
 (function (IL) {
-  IL.VERSION = '0.17.0';
+  IL.VERSION = '0.17.1';
   IL.CREDIT_DNR = 'Depth data: MN DNR';   // shown in the map corner whenever DNR contours, outlines or charts are on (DNR data license asks for credit)
   IL.CHANGELOG = [
+    {
+      v: '0.17.1', date: '2026-12-15', title: 'Easier-to-read links',
+      items: [
+        ['🔗', 'Brighter links', 'Links like the DNR ice thickness guide (welcome screen and What’s new → About) are now light blue instead of dark blue, so you can read them on the dark screen in bright sun.'],
+      ],
+    },
     {
       v: '0.17.0', date: '2026-12-15', title: 'A welcome for new people',
       items: [
