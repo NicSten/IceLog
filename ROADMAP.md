@@ -100,7 +100,7 @@ Goal: any session, including smaller models, can take one task, open a PR, and N
 
 - [x] **0.1 Merge PR #11** (v0.15.0 data credits + safety note). *Nic.* Done 2026-12-14.
 - [x] **0.2 CI check on every PR** — GitHub Action that runs `python3 build.py`, `node --check` on every JS file, and a JSON validity check on `data/**/*.json`. Size S. Backlog T1. Done 2026-12-14 (#30, `.github/workflows/check.yml`).
-- [ ] **0.3 Smoke test in a real browser** — Playwright in the Action: open `index.html` from a local server, wait for the map, fail on any console error, save a phone-size screenshot as an artifact. Size M. Backlog T2.
+- [x] **0.3 Smoke test in a real browser** — Playwright in the Action: open `index.html` from a local server, wait for the map, fail on any console error, save a phone-size screenshot as an artifact. Size M. Backlog T2. Done 2026-12-15 (`tools/smoke.js`, run in the Check workflow; outside hosts are blocked so it tests the offline path).
 - [x] **0.4 PR template** — `.github/pull_request_template.md` with Before / After / How / "What's new entry added" / "Tested on phone?". Size S. Backlog T3. Done 2026-12-14 (#30).
 - [ ] **0.5 Issue labels** — `good-small-task`, `needs-nic`, `phase-1`…`phase-5`. *Nic, or a session with his OK.*
 - [ ] **0.6 Decide auto-merge** — once 0.2 and 0.3 exist, Nic can turn on auto-merge for PRs that pass checks (repo Settings → General → Allow auto-merge). *Nic.*
@@ -267,7 +267,7 @@ Each task is one PR, sized for a smaller model. Each must follow section 3 (What
 |---|---|---|---|---|
 | S1 | Check on a phone that a lake without a bundled contour file (e.g. Lake Minnetonka, Hennepin County, DOW 27013300; Snail Lake is bundled, so it doesn't test this) loads DNR contours live; report the result | none (testing) | Result written in an issue or this file | S (Nic or a session with a browser) |
 | T1 | ✅ Done (#30). GitHub Action: `build.py`, `node --check js/**/*.js`, JSON validity check on PRs | `.github/workflows/check.yml` | Action runs green on a PR | S |
-| T2 | Playwright smoke test: serve repo, open app at 390×844, wait for map, fail on console errors, upload screenshot | `.github/workflows/check.yml`, `tools/smoke.mjs` | Fails when a JS error is introduced, passes on main | M |
+| T2 | ✅ Done (`tools/smoke.js`). Playwright smoke test: serve repo, open app at 390×844, wait for map, fail on console errors, upload screenshot | `.github/workflows/check.yml`, `tools/smoke.mjs` | Fails when a JS error is introduced, passes on main | M |
 | T3 | ✅ Done (#30). PR template with Before / After / How / What's new / tested on phone | `.github/pull_request_template.md` | Template shows on new PRs | S |
 | T4 | ✅ Done (v0.16.3). Error message + retry when the live DNR query fails, instead of silently showing no contours | `js/lakes.js`, `js/views/map.js` | Offline or blocked request shows a clear message | S |
 | T5 | ✅ Done (v0.16.0). Fix `manifest.webmanifest`: `start_url` to the map, add `id`, `scope`, `description` | `manifest.webmanifest` | Lighthouse PWA install check passes | S |

@@ -6,6 +6,7 @@ Offline ice-fishing PWA, plain JS, no build step. Hosted on GitHub Pages from `m
 1. Add an entry at the top of `IL.CHANGELOG` in `js/whatsnew.js` — plain-language, one line per change, written for Nic on the ice (what it does + where to find it).
 2. Bump `IL.VERSION` in `js/whatsnew.js` and `VERSION` in `sw.js` (`'icelog-v' + same number`).
 3. Run `python3 build.py` — it fails if those three don't match.
+4. Run `node tools/smoke.js` — opens the app in headless Chromium at phone size, clicks through welcome → map → Plan → Explore → What's new, fails on any JS error. Screenshots go to `tools/.cache/smoke/`. The Check workflow runs both on every PR.
 The app shows the new entry once as a popup on first open after the update, and always under More → What's new.
 
 ## Feature switches
