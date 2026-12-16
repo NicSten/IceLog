@@ -99,13 +99,14 @@
           ${replay ? `<div class="row between"><b>▶ Replay · ${IL.esc(lake.name)}</b><a class="btn sm" href="#trips" style="text-decoration:none">✕ Exit</a></div>
             <div class="sm muted" style="margin-top:4px">${new Date(replay.startAt).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · ${IL.fmtTime(replay.startAt)}–${IL.fmtTime(replay.endAt)} · ${catches.length} fish</div>`
           : `<div class="row between" style="gap:8px"><a href="#explore" style="color:inherit;text-decoration:none;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${IL.esc(lake.name)} <span class="muted">›</span></a>
-            <span class="row" style="gap:6px;flex:none"><button class="pill" id="depthChip" data-f="depthReadout" style="display:none;border:0;cursor:pointer;font-weight:700"></button><button class="pill" id="truckChip" data-f="truckChip" style="display:none;border:0;cursor:pointer;font-weight:700"></button><span class="pill"><span class="dot" id="gpsDot"></span><span id="gpsTxt">GPS off</span></span></span></div>
+            <span class="row" style="gap:6px;flex:none"><button class="pill" id="depthChip" data-f="depthReadout" style="display:none;border:0;cursor:pointer;font-weight:700"></button><button class="pill" id="truckChip" data-f="truckChip" style="display:none;border:0;cursor:pointer;font-weight:700"></button><button class="pill" id="gpsChip" style="border:0;cursor:pointer"><span class="dot" id="gpsDot"></span><span id="gpsTxt">GPS off</span></button></span></div>
           <div class="grid3 sm tool" data-f="readouts" style="margin-top:8px;text-align:center">
             <div id="tTruck" style="cursor:pointer"><b id="dTruck" style="font-size:17px">–</b><div class="muted">to truck${truck ? ' ›' : ''}</div></div>
             <div><b id="dDepth" style="font-size:17px">–</b><div class="muted" id="dDepthK">est. depth</div></div>
             <div><b id="dSpeed" style="font-size:17px">–</b><div class="muted">mph</div></div>
           </div>
           <div id="geoWarn" class="sm bad" style="margin-top:6px;display:none"></div>
+          <div id="gpsWarn" data-f="gpsHelp" class="sm" style="margin-top:6px;display:none"><div class="row between" style="gap:8px"><span id="gpsWarnTxt"></span><button class="btn sm" id="gpsAct" style="flex:none"></button></div><div id="gpsHow" class="muted" style="display:none;margin-top:6px"></div></div>
           <div id="dnrWarn" class="row between sm" data-f="contours" style="margin-top:6px;gap:8px;display:none"><span class="bad" id="dnrWarnTxt"></span><button class="btn sm" id="dnrRetry" style="flex:none">Try again</button></div>`}
         </div>
         <div class="card" id="navCard" style="margin:0;padding:10px 12px;background:#10301fee;border-color:var(--good);display:none">
@@ -558,8 +559,41 @@
         tick(); IL.every(1500, tick);
       } else {
         IL.onView('gps', (f) => { if (document.body.contains(IL.$('#map'))) onFix(f); });
-        await IL.gps.record(sid || 'adhoc'); if (IL.gps.last) onFix(IL.gps.last);
-        IL.onView('gps:error', (e) => { IL.$('#gpsTxt').textContent = e.code === 1 ? 'GPS blocked' : 'No fix'; });
+        // location: explain before the browser asks; if it's blocked, say how to turn it back on (feature `gpsHelp`)
+        const startGps = async () => { await IL.gps.record(sid || 'adhoc'); if (IL.gps.last) onFix(IL.gps.last); };
+        const help = IL.feat('gpsHelp');
+        const gw = IL.$('#gpsWarn');
+        const hideGw = () => { gw.style.display = 'none'; IL.$('#gpsHow').style.display = 'none'; };
+        const askGps = () => {             // the browser hasn't asked yet: say why first, then let them tap to get the browser's prompt
+          IL.$('#gpsWarnTxt').textContent = 'Turn on location to see where you are on the lake and the depth under you. It stays on your phone.';
+          IL.$('#gpsAct').textContent = 'Turn on';
+          IL.$('#gpsAct').onclick = () => { hideGw(); IL.$('#gpsTxt').textContent = 'Finding you…'; startGps(); };
+          gw.style.display = '';
+        };
+        const blockedGps = () => {         // denied: browsers won't ask again, so explain where to allow it for this phone
+          IL.$('#gpsTxt').textContent = 'GPS blocked';
+          if (!help) return;
+          IL.$('#gpsWarnTxt').innerHTML = '<span class="bad">Location is blocked, so IceLog can’t show where you are.</span>';
+          IL.$('#gpsAct').textContent = 'How to fix';
+          IL.$('#gpsAct').onclick = () => { const h = IL.$('#gpsHow'); h.style.display = h.style.display === 'none' ? '' : 'none'; };
+          IL.$('#gpsHow').innerHTML = IL.gps.helpSteps() + '<button class="btn sm" id="gpsRetry" style="margin-top:8px">Try again</button>';
+          IL.$('#gpsRetry').onclick = () => { IL.toast('Trying again…'); IL.$('#gpsTxt').textContent = 'Finding you…'; hideGw(); IL.gps.stop(); startGps(); };
+          gw.style.display = '';
+        };
+        IL.onView('gps', () => { if (document.body.contains(gw)) hideGw(); });
+        IL.onView('gps:error', (e) => { if (e.code === 1) blockedGps(); else IL.$('#gpsTxt').textContent = 'No fix'; });
+        // ask the browser what it would do (Chrome, Safari 16+, Firefox); without the API, just start like before
+        const perm = help ? await navigator.permissions?.query({ name: 'geolocation' }).catch(() => null) : null;
+        if (perm) perm.onchange = () => { if (perm.state === 'granted' && document.body.contains(gw)) { hideGw(); IL.gps.stop(); startGps(); } };
+        if (perm?.state === 'denied') { IL.gps.stop(); blockedGps(); }
+        else if (perm?.state === 'prompt' && IL.gps.watchId == null) askGps();
+        else await startGps();
+        IL.$('#gpsChip').onclick = () => {   // tap the GPS chip to bring the explainer / fix steps back
+          if (!help) return;
+          if (gw.style.display !== 'none') return hideGw();
+          if (IL.$('#gpsTxt').textContent === 'GPS blocked') { blockedGps(); IL.$('#gpsHow').style.display = ''; }
+          else if (IL.gps.watchId == null) askGps();
+        };
       }
       map.on('dragstart', () => { follow = false; IL.$('#bFollow').style.color = ''; });
       IL.$('#bFollow').onclick = () => { follow = !replay; IL.$('#bFollow').style.color = 'var(--ice)'; if (IL.state.lastFix && !replay) map.panTo([IL.state.lastFix.lat, IL.state.lastFix.lon]); };
