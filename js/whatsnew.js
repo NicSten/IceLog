@@ -3,9 +3,17 @@
    RELEASE CHECKLIST: bump IL.VERSION here AND VERSION in sw.js ('icelog-v' + same number), and add an entry on top.
    build.py refuses to build if they don't match. */
 (function (IL) {
-  IL.VERSION = '0.18.0';
+  IL.VERSION = '0.19.0';
   IL.CREDIT_DNR = 'Depth data: MN DNR';   // shown in the map corner whenever DNR contours, outlines or charts are on (DNR data license asks for credit)
   IL.CHANGELOG = [
+    {
+      v: '0.19.0', date: '2026-12-15', title: 'Quicker lake switching',
+      items: [
+        ['🔁', 'Recent lakes', 'Tap the lake name at the top of the map: the lakes you had on the map lately are in a Recent row up top. One tap puts that lake back on the GPS map.'],
+        ['◎', 'Map button up top', 'When you pick a lake, Open on GPS map is now the big button right under its name, no scrolling down.'],
+        ['🔎', 'Straight from search', 'Lake search results have a ◎ Map button that opens the lake on the GPS map in one tap.'],
+      ],
+    },
     {
       v: '0.18.0', date: '2026-12-15', title: 'Help turning on location',
       items: [

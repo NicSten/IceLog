@@ -10,12 +10,14 @@
       const [idx, sp, recs] = await Promise.all([IL.lakes.loadIndex(), IL.lakes.loadSpecies(), IL.lakes.loadRecords()]);
       const st = (IL.state.explore ||= { filter: null });
       const lakes = idx.filter((l) => l.lat && l.lon);
+      const recent = ((await IL.db.setting('recentLakes')) || []).slice(1);   // [0] is the lake on the map now (◎ My lake)
 
       el.innerHTML = `
       <div id="xmap" style="position:fixed;inset:0 0 var(--navh) 0;background:#0e1d2b"></div>
       <div style="position:fixed;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;z-index:500">
         <div class="card" style="margin:0;padding:10px;background:#152130ee">
           <div class="row"><a class="btn sm" href="#map" style="text-decoration:none">◎ My lake</a><input id="xq" placeholder="Search ${lakes.length.toLocaleString()} lakes" autocomplete="off" style="padding:9px 12px"></div>
+          ${recent.length ? `<div class="chips" id="xrecent" style="flex-wrap:nowrap;overflow-x:auto;margin-top:8px;gap:6px"><span class="sm muted" style="align-self:center;flex:none">Recent</span>${recent.map((r) => `<button class="chip" data-key="${IL.esc(r.key)}" style="min-height:36px;padding:6px 10px;flex:none">◎ ${IL.esc(r.name)}</button>`).join('')}</div>` : ''}
           <div class="chips" id="xf" style="flex-wrap:nowrap;overflow-x:auto;margin-top:8px;gap:6px"><button class="chip ${st.near ? 'on' : ''}" data-f="nearMe" data-near="1" id="xnear" style="min-height:36px;padding:6px 10px;flex:none">📍 ${st.near ? 'Within ' + st.near + ' mi' : 'Near me'}</button><button class="chip ${st.surveyed ? 'on' : ''}" data-f="surveyedFilter" data-surveyed="1" style="min-height:36px;padding:6px 10px;flex:none">📋 DNR surveyed</button><button class="chip ${st.depth ? 'on' : ''}" data-depth="1" style="min-height:36px;padding:6px 10px;flex:none">🗺 Depth map</button>${FILTERS.map((f) => `<button class="chip ${st.filter === f ? 'on' : ''}" data-f="${f}" style="min-height:36px;padding:6px 10px;flex:none">${IL.sp(f).name}</button>`).join('')}</div>
           <div class="list" id="xres" style="max-height:40vh;overflow:auto"></div>
         </div>
@@ -73,6 +75,9 @@
         if (!map.hasLayer(nearLayer)) nearLayer.addTo(map);
         IL.$('#xleg').style.display = '';
       };
+      // put an index lake into the saved lakes (the GPS map only opens saved ones), then show it there
+      const ensureLake = async (l) => { if (!(await IL.db.get('lakes', l.dow)) && !(await IL.db.all('lakes')).some((x) => x.dow === l.dow)) await IL.db.put('lakes', { id: l.dow, dow: l.dow, name: l.name, county: l.county, lat: l.lat, lon: l.lon }); return (await IL.db.all('lakes')).find((x) => x.dow === l.dow); };
+      const gps = async (l) => { await ensureLake(l); IL.state.mapLake = l.dow; IL.go('map'); };
       const open = async (l) => {
         if (!sel) before = { c: map.getCenter(), z: map.getZoom() };
         clearSel(); map.removeLayer(layer); map.removeLayer(nearLayer); IL.$('#xleg').style.display = 'none'; IL.$('#xrank').style.display = 'none';
@@ -92,6 +97,7 @@
         sheet.innerHTML = `
           <div class="grab" id="xgrab"></div>
           <div class="row between"><div><h2 style="font-size:20px">${IL.esc(l.name)}</h2><div class="sm muted">${IL.esc(l.county || '')} County · DOW ${l.dow}</div></div><button class="btn sm" id="xclose">✕</button></div>
+          <button class="btn pri full" id="xgps" style="margin-top:10px">◎ Open on GPS map</button>
           <div class="sm" id="xdepth" style="margin-top:8px;color:var(--ice)">Loading DNR depth map…</div>
           <div class="grid3" style="margin-top:10px;text-align:center">
             <div class="stat"><div class="v" style="font-size:20px">${l.acres ? Math.round(l.acres).toLocaleString() : info?.acres ? Math.round(info.acres).toLocaleString() : '–'}</div><div class="k">acres</div></div>
@@ -110,8 +116,8 @@
             <div class="it"><div class="main"><b>${mp.icon} Majors ${majors.map((w) => IL.fmtTime(w.center)).join(' & ') || '—'}</b><span>${mp.name} · moon day ${ds.score} ${ds.label}</span></div></div>
           </div>
           ${stateRecs.length ? `<h3 style="margin-top:14px">MN records for fish here</h3><div class="list">${stateRecs.map((r) => `<div class="it">${IL.spIcon(r.s)}<div class="main"><b>${fmtRec(r)}${r.verify ? ' *' : ''}</b><span>${IL.esc(r.fish)} · ${IL.esc(r.place || '')}${r.date ? ', ' + IL.esc(r.date) : ''}</span></div></div>`).join('')}</div>` : ''}
-          <div class="grid2" style="margin-top:12px"><button class="btn" id="xchart">📄 DNR depth chart</button><button class="btn" id="xgps">◎ Open on GPS map</button></div>
-          <div class="row" style="margin-top:8px;gap:8px"><button class="btn pri" data-f="planTrip" style="flex:1" id="xplan">Plan a trip here</button><button class="btn" data-f="lakeDetails" style="flex:1" id="xinfo">Lake details</button></div>
+          <div class="row" style="margin-top:12px;gap:8px"><button class="btn" style="flex:1" id="xchart">📄 DNR depth chart</button><button class="btn" data-f="planTrip" style="flex:1" id="xplan">Plan a trip here</button></div>
+          <div class="row" data-f="lakeDetails" style="margin-top:8px;gap:8px"><button class="btn" style="flex:1" id="xinfo">Lake details</button></div>
           <div data-f="access_list"><h3 style="margin-top:14px">Public access</h3><div class="list" id="xacc"><p class="sm muted" style="margin:0">Looking up DNR accesses…</p></div></div>
           <a class="sm ice" style="display:block;margin-top:10px" href="https://www.dnr.state.mn.us/lakefind/lake.html?id=${l.dow}" target="_blank" rel="noopener">Open in DNR LakeFinder ↗</a>`;
         IL.$('#xclose').onclick = () => { sheet.style.display = 'none'; st.open = null; clearSel(); if (before) map.setView(before.c, before.z); draw(); };
@@ -136,11 +142,11 @@
           IL.$('#xacc').onclick = async (e) => { const b = e.target.closest('[data-acc]'); if (!b) return; const p = pts[+b.dataset.acc], rec = await ensure();
             IL.state.nav = { name: p.name.replace(/ Public Water Access Site$/i, ''), lat: p.lat, lon: p.lon, lakeId: rec.id }; IL.state.mapLake = l.dow; IL.go('map'); };
         });
-        const ensure = async () => { if (!(await IL.db.get('lakes', l.dow)) && !(await IL.db.all('lakes')).some((x) => x.dow === l.dow)) await IL.db.put('lakes', { id: l.dow, dow: l.dow, name: l.name, county: l.county, lat: l.lat, lon: l.lon }); return (await IL.db.all('lakes')).find((x) => x.dow === l.dow); };
+        const ensure = () => ensureLake(l);
         IL.$('#xplan').onclick = async () => { const rec = await ensure(); IL.state.plan = { lakeId: rec.id, species: spHere[0] && ['walleye', 'perch', 'crappie', 'sunfish', 'pike', 'eelpout'].includes(spHere[0]) ? spHere[0] : 'walleye' }; IL.go('plan'); };
         IL.$('#xinfo').onclick = () => { IL.state.lakeDow = l.dow; IL.go('lake'); };
         IL.$('#xchart').onclick = () => IL.openChart(l.dow, l.name);
-        IL.$('#xgps').onclick = async () => { await ensure(); IL.state.mapLake = l.dow; IL.go('map'); };
+        IL.$('#xgps').onclick = () => gps(l);
         IL.lakes.chart(l.dow).then((c) => { const b = IL.$('#xchart'); if (b && !c.pngs.length && !c.pdfs.length && !window.IL_BUNDLED) { b.textContent = 'No DNR chart'; b.disabled = true; b.style.opacity = .5; } else if (b && c.pngs.length) b.textContent = '📄 DNR depth chart · offline'; });
       };
 
@@ -149,8 +155,9 @@
         if (b.dataset.surveyed) { st.surveyed = !st.surveyed; b.classList.toggle('on', st.surveyed); return draw(); }
         if (b.dataset.near) return toggleNear();
         st.filter = st.filter === b.dataset.f ? null : b.dataset.f; IL.$$('#xf .chip[data-f]').forEach((c) => c.classList.toggle('on', c.dataset.f === st.filter)); draw(); };
-      IL.$('#xq').oninput = (e) => { IL.$('#xres').innerHTML = IL.lakes.search(e.target.value).slice(0, 8).map((l) => `<div class="it" data-dow="${l.dow}" style="cursor:pointer"><div class="main"><b>${IL.esc(l.name)}</b><span>${IL.esc(l.county || '')}</span></div></div>`).join(''); };
-      IL.$('#xres').onclick = (e) => { const it = e.target.closest('[data-dow]'); if (!it) return; IL.$('#xres').innerHTML = ''; IL.$('#xq').value = ''; const l = lakes.find((x) => x.dow === it.dataset.dow); if (l) open(l); };
+      IL.$('#xq').oninput = (e) => { IL.$('#xres').innerHTML = IL.lakes.search(e.target.value).slice(0, 8).map((l) => `<div class="it" data-dow="${l.dow}" style="cursor:pointer"><div class="main"><b>${IL.esc(l.name)}</b><span>${IL.esc(l.county || '')}</span></div><button class="btn sm" data-gps="1" style="flex:none">◎ Map</button></div>`).join(''); };
+      IL.$('#xres').onclick = (e) => { const it = e.target.closest('[data-dow]'); if (!it) return; IL.$('#xres').innerHTML = ''; IL.$('#xq').value = ''; const l = lakes.find((x) => x.dow === it.dataset.dow); if (!l) return; e.target.closest('[data-gps]') ? gps(l) : open(l); };
+      IL.$('#xrecent') && (IL.$('#xrecent').onclick = (e) => { const b = e.target.closest('[data-key]'); if (b) { IL.state.mapLake = b.dataset.key; IL.go('map'); } });
       // "Near me": GPS fix → one-shot location → home lake. Cycles 25 → 50 → 100 mi → off.
       const where = () => new Promise((res) => {
         const f = IL.state.lastFix || IL.gps.last;
