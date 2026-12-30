@@ -198,3 +198,7 @@ details.sci p{margin:4px 0}
 .snack{position:fixed;left:12px;right:64px;bottom:calc(var(--navh) + 72px + env(safe-area-inset-bottom));z-index:3400;display:flex;align-items:center;gap:12px;justify-content:space-between;background:#e8f1f8;color:#04121d;font:700 14px system-ui;padding:10px 10px 10px 16px;border-radius:14px;box-shadow:0 8px 24px #000a;transform:translateY(30px);opacity:0;visibility:hidden;pointer-events:none;transition:transform .2s,opacity .2s,visibility 0s .2s}
 .snack.show{transform:none;opacity:1;visibility:visible;pointer-events:auto;transition:transform .2s,opacity .2s}
 .snack button{border:0;background:#04121d;color:#7cc8f0;font:800 14px system-ui;padding:10px 14px;border-radius:10px;cursor:pointer}
+
+/* ice hole drops */
+.droppin{position:absolute;transform:translate(-50%,-50%);background:#152130;color:#e8f1f8;border:2px solid var(--flag);border-radius:9px;font:800 12px system-ui;padding:5px 7px;white-space:nowrap;box-shadow:0 2px 6px #0009}
+.dropimg{image-rendering:auto}

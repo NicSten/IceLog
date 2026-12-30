@@ -1,14 +1,14 @@
 /* IceLog data layer: IndexedDB with an in-memory fallback (private tabs / sandboxed previews) */
 (function (IL) {
-  const NAME = 'icelog', VERSION = 4;
-  const STORES = ['lakes', 'spots', 'sessions', 'tipups', 'events', 'catches', 'ice', 'weatherCache', 'gear', 'regs', 'settings', 'photos', 'holes', 'tracks', 'waypoints', 'lakeInfo', 'plans', 'geo'];
+  const NAME = 'icelog', VERSION = 5;
+  const STORES = ['lakes', 'spots', 'sessions', 'tipups', 'events', 'catches', 'ice', 'weatherCache', 'gear', 'regs', 'settings', 'photos', 'holes', 'tracks', 'waypoints', 'lakeInfo', 'plans', 'geo', 'drops'];
   let idb = null;
   const mem = Object.fromEntries(STORES.map((s) => [s, new Map()]));
 
   const req = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 
   // stores holding things the user made: the first save asks the browser to keep IceLog's storage even when the phone is low on space
-  const USER_DATA = ['spots', 'waypoints', 'holes', 'catches', 'sessions', 'ice', 'tracks', 'plans'];
+  const USER_DATA = ['spots', 'waypoints', 'holes', 'catches', 'sessions', 'ice', 'tracks', 'plans', 'drops'];
   let keepAsked = false;
 
   const db = {
@@ -27,11 +27,20 @@
           STORES.forEach((s) => {
             if (d.objectStoreNames.contains(s)) return;
             const os = d.createObjectStore(s, { keyPath: ['settings', 'weatherCache', 'geo'].includes(s) ? 'key' : s === 'lakeInfo' ? 'dow' : 'id' });
-            if (['spots', 'ice', 'holes', 'waypoints'].includes(s)) os.createIndex('lakeId', 'lakeId');
+            if (['spots', 'ice', 'holes', 'waypoints', 'drops'].includes(s)) os.createIndex('lakeId', 'lakeId');
             if (['tipups', 'events', 'catches', 'tracks'].includes(s)) os.createIndex('sessionId', 'sessionId');
           });
         };
+        // an older IceLog still open in another tab holds the database until it closes: say so instead of a blank screen
+        r.onblocked = () => {
+          const n = document.createElement('div'); n.id = 'dbwait'; n.setAttribute('role', 'alert');
+          n.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:32px;text-align:center;background:#0e1d2b;color:#e8f1f8;font:18px/1.5 system-ui';
+          n.textContent = 'IceLog is open somewhere else. Close its other tabs or windows and this one carries on by itself. Nothing is lost.';
+          document.body.append(n);
+        };
         idb = await req(r);
+        document.getElementById('dbwait')?.remove();
+        idb.onversionchange = () => idb.close();        // and let a newer IceLog have it
         db.mode = 'indexeddb';
       } catch (e) { idb = null; db.mode = 'memory'; }
     },

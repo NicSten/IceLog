@@ -114,6 +114,7 @@ Goal: the app Nic actually uses every trip. Features come back one at a time, in
 | # | Release | Why it's next | Switches / files |
 |---|---|---|---|
 | 1.1 | **+ Hole depth back on** | Upper Red has no DNR contours, so drilled holes are the only depth map there | `holes`, `myDepth` in `features.js`; `js/views/map.js` |
+| 1.1b | **Ice hole drops** ✅ v0.20.0 | Temperature and bottom depth by hole, typed in or from a Fathom Bluetooth beacon; six drops color in a map. Nic asked for it Dec 30, 2026 | `drops`; `js/drops.js`, `js/beacon.js`, `js/dropbook.js`, `data/sample-drops.json` |
 | 1.2 | **Save area offline (⤓)** | No signal on Upper Red; the map must be saved at home | `offline`; check USGS tiles only, never OSM |
 | 1.3 | **Track + past trips** | Find the same spot again, replay a day | `track`; `trips` view |
 | 1.4 | **Navigate to waypoint / truck** | Whiteouts; getting back to the truck | `navigate` (currently commented-out code) |

@@ -11,6 +11,7 @@
 - **Depth on your GPS map**: MN DNR depth contours over satellite or topo maps for lakes the DNR has mapped, plus the scanned DNR lake chart for a few big lakes so far.
 - **Depth where you're standing**: the top of the map shows the estimated depth under your GPS dot. Press and hold anywhere for the depth there.
 - **Waypoints**: drop spots, rock piles, humps, drop-offs, weeds, your truck and shack. Drag to move, tap to rename or delete. The map shows how far it is back to the truck.
+- **Ice hole drops**: type in water temperatures by depth, or load them from a home-built [Fathom](js/beacon.js) beacon over Bluetooth (Chrome on Android). Six drops color in a depth or temperature map.
 - **Plan**: 16-day forecast with a bite score for each day, and how that score is worked out.
 - **Explore**: search every DNR-surveyed lake, see lakes near you, filter to lakes the DNR has netted.
 - **Upper Red Lake**: Red Lake Nation waters are marked on the map.
@@ -29,7 +30,7 @@ IceLog is **not for navigation** and **can't tell you if ice is safe**. Depths a
 
 ## Privacy
 
-No account, no ads, no tracking. Your waypoints, trips and settings are stored only on your phone. To draw the map, IceLog asks USGS (map tiles), MN DNR (depth lines and outline for the lake), Open-Meteo (weather for the lake you plan) and NASA (satellite dates) for the area you're looking at. They see the area or lake, not who you are or your waypoints.
+No account, no ads, no tracking. Your waypoints, drops, trips and settings are stored only on your phone. To draw the map, IceLog asks USGS (map tiles), MN DNR (depth lines and outline for the lake), Open-Meteo (weather for the lake you plan) and NASA (satellite dates) for the area you're looking at. They see the area or lake, not who you are or your waypoints.
 
 ## Found a bug or have an idea?
 
@@ -89,6 +90,9 @@ js/astro.js       sun/moon/solunar (SunCalc)
 js/weather.js     Open-Meteo + pressure trend
 js/lakes.js       DNR data loader, geofence math, live GPS
 js/demo.js        defaults + demo data
+js/drops.js       ice hole drops: beacon packet decoding, suggestions (tested by tools/drops-test.js)
+js/beacon.js      Web Bluetooth link to a Fathom beacon
+js/dropbook.js    drops on the map + the 🌡 Drop sheet
 js/imagery.js     NASA GIBS satellite dates + coverage check
 js/views/         ontheice, map, log, moon, season, ice, lake, more, trips, explore, plan
 data/             DNR output from tools/fetch_dnr.py (+ built-in seed)
