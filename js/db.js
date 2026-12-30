@@ -32,8 +32,14 @@
           });
         };
         // an older IceLog still open in another tab holds the database until it closes: say so instead of a blank screen
-        r.onblocked = () => IL.toast('Close other IceLog tabs to finish updating');
+        r.onblocked = () => {
+          const n = document.createElement('div'); n.id = 'dbwait'; n.setAttribute('role', 'alert');
+          n.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:32px;text-align:center;background:#0e1d2b;color:#e8f1f8;font:18px/1.5 system-ui';
+          n.textContent = 'IceLog is open somewhere else. Close its other tabs or windows and this one carries on by itself. Nothing is lost.';
+          document.body.append(n);
+        };
         idb = await req(r);
+        document.getElementById('dbwait')?.remove();
         idb.onversionchange = () => idb.close();        // and let a newer IceLog have it
         db.mode = 'indexeddb';
       } catch (e) { idb = null; db.mode = 'memory'; }

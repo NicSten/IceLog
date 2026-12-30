@@ -17,12 +17,7 @@
     // must be called from a tap
     async connect() {
       const d = await navigator.bluetooth.requestDevice({ filters: [{ services: [SERVICE] }, { namePrefix: 'Fathom' }], optionalServices: [SERVICE] });
-      await IL.db.setting('beaconUsed', true);
       B.hold(d);
-    },
-    // browsers that remember allowed devices don't need the tap (still behind a flag in Chrome on Android, Dec 2026)
-    async resume() {
-      try { const d = (await navigator.bluetooth?.getDevices?.())?.find((x) => /^Fathom/.test(x.name || '')); if (d) B.hold(d); } catch (e) { /* not allowed: the tap still works */ }
     },
     hold(d) { device = d; B.name = d.name || 'Fathom'; if (!running) { running = true; loop(); } },
     forget() { running = false; try { device?.gatt?.disconnect(); } catch (e) {} device = null; B.set('off'); },
@@ -57,7 +52,7 @@
       let rec;
       try { rec = IL.drops.decode(v); } catch (e) { if (++bad >= 3) throw e; await wait(200); continue; }
       bad = 0;
-      await IL.dropBook.fromBeacon(rec);
+      if (!await IL.dropBook.fromBeacon(rec)) throw new Error('This phone isn’t letting IceLog save. The beacon is keeping its drops.');
       const two = new DataView(new ArrayBuffer(2)); two.setUint16(0, rec.no, true);
       await (ack.writeValueWithResponse ? ack.writeValueWithResponse(two) : ack.writeValue(two));
       await wait(120);                        // the beacon moves on to its next drop between radio messages

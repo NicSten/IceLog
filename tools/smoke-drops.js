@@ -80,7 +80,10 @@ module.exports = async ({ browser, base, OUT, errors }) => {
     await until(() => /of water/i.test(document.querySelector('#sheet').innerText), null, 'typed drop did not open');
     let all = await saved();
     check(all.length === 1 && all[0].bottomFt === 9 && all[0].profile.length === 4 && Math.abs(all[0].profile[3][1] - 4 / 1.8) < 0.01, 'typed drop wrong: ' + JSON.stringify(all));
-    check(Math.abs(all[0]?.lat - spot.latitude) < 1e-4, 'typed drop has no place');
+    check(all[0]?.lat == null, 'a typed drop was pinned without asking');
+    await page.click('[data-a="here"]');
+    await until(async () => (await IL.db.all('drops'))[0].lat != null, null, 'typed drop has no place');
+    check(Math.abs((await saved())[0].lat - spot.latitude) < 1e-4, 'typed drop is in the wrong place');
     await page.click('[data-a="fish"]');
     check((await saved())[0].fishFt === 8, 'fish not saved');
     await page.click('[data-a="home"]');
@@ -88,11 +91,32 @@ module.exports = async ({ browser, base, OUT, errors }) => {
     step = 'drops: beacon';
     // the first two are waiting; one read comes through damaged, and one "saved" message is lost
     await page.evaluate((p) => { fake.queue = p; fake.damageNext = 1; fake.forgetAck = 1; }, packets.slice(0, 2));
+    await ctx.setGeolocation({ ...spot, latitude: spot.latitude + 0.00001 });               // a real phone reports about once a second
+    await page.waitForTimeout(300);
     await page.click('[data-a="connect"]');
     await until(() => fake.acked.length === 2, null, 'two drops not handed over');
     all = await saved();
     check(all.length === 3, `expected 3 drops, have ${all.length}`);
     check(all.filter((d) => d.source === 'beacon').every((d) => d.lat && d.lakeId && d.profile.length > 15), 'beacon drop incomplete');
+    // phone storage off: the drop shows, but the beacon must be left holding it
+    step = 'drops: storage off';
+    await page.evaluate((p) => { window.realMode = IL.db.mode; IL.db.mode = 'memory'; fake.queue = [p]; fake.count.dispatchEvent(new Event('characteristicvaluechanged')); }, packets[10]);
+    await until(() => /isn’t letting IceLog save/.test(document.querySelector('.toast')?.textContent || ''), null, 'did not say it can’t save');
+    check(await page.evaluate(() => fake.acked.length) === 2, 'told the beacon "saved" when it was not');
+    await page.evaluate(async () => { for (const d of await IL.db.all('drops')) if (d.no === 11) await IL.db.del('drops', d.id); IL.db.mode = window.realMode; fake.queue = []; });
+    // a wrong spot can be moved, and a drop that stopped short leaves the depth map
+    step = 'drops: move';
+    const mv = (await saved()).find((d) => d.no === 1);
+    await page.evaluate(() => IL.emit('beacon', IL.beacon));
+    await page.locator(`#sheet [data-d="${mv.id}"]`).click(); await page.click('[data-a="move"]');
+    await page.evaluate(() => {}); await page.click('[data-a="mid"]');
+    const moved = (await saved()).find((d) => d.no === 1);
+    check(moved.lat != null && moved.acc === null && !(await page.locator('[data-a="mid"]').count()), 'drop did not move');
+    await page.click('[data-a="touch"]');
+    await until(() => /left out of the depth map/.test(document.querySelector('#sheet').innerText), null, 'no "left out of the depth map"');
+    check((await saved()).find((d) => d.no === 1).noBottom === true, 'bottom mark not saved');
+    await page.click('[data-a="touch"]'); await page.click('[data-a="home"]');
+    step = 'drops: beacon';
     // under water, then back with two more; the link dies halfway through the first read
     await page.evaluate(() => { fake.wet = true; fake.under(); });
     await until(() => IL.beacon.state === 'looking', null, 'did not notice the beacon leaving');
@@ -118,6 +142,15 @@ module.exports = async ({ browser, base, OUT, errors }) => {
     check(o && o.lat == null, 'an hour-old drop was pinned to where the phone is now');
     await until(() => /needs a spot/.test(document.querySelector('#sheet').innerText), null, 'no "needs a spot"');
 
+    // came up 90 s ago and the phone has only just been opened, one hole over: no place, not this place
+    step = 'drops: next hole';
+    const late = await page.evaluate((h) => { const b = Uint8Array.from(h.match(/../g), (x) => parseInt(x, 16)); b[6] = 90; b[7] = 0; b[18] = b[19] = 0; const c = IL.drops.crc16(b); b[18] = c & 255; b[19] = c >> 8; return [...b].map((x) => x.toString(16).padStart(2, '0')).join(''); }, packets[11]);
+    await page.evaluate((p) => { fake.queue = [p]; fake.count.dispatchEvent(new Event('characteristicvaluechanged')); }, late);
+    await until(() => fake.acked.length === 2, null, 'late drop not handed over');
+    const lt = (await saved()).find((d) => d.no === 12);
+    check(lt && lt.lat == null, 'a drop from the last hole was pinned to this one');
+    await page.evaluate(async (id) => { await IL.db.del('drops', id); }, lt.id);
+
     step = 'drops: delete and undo';
     await page.locator(`#sheet [data-d="${o.id}"]`).click(); await page.click('[data-a="del"]');
     await until(async () => (await IL.db.all('drops')).length === 9, null, 'delete failed');
@@ -127,5 +160,26 @@ module.exports = async ({ browser, base, OUT, errors }) => {
     errors.push(`[${step}] ${e.message.split('\n')[0]}`);
     await shot('failed-drops').catch(() => {});
   }
+  await ctx.close();
+};
+
+/* An older IceLog left open in another tab holds the database. The new one must say so, then carry on by itself when it's closed. */
+module.exports.oldTab = async ({ browser, base, errors }) => {
+  const ctx = await browser.newContext(), old = await ctx.newPage(), now = await ctx.newPage();
+  await ctx.route((url) => !url.href.startsWith(base), (route) => route.abort());
+  try {
+    await old.goto(base + 'manifest.webmanifest');
+    await old.evaluate(() => new Promise((res, rej) => {
+      const r = indexedDB.open('icelog', 4);
+      r.onupgradeneeded = () => r.result.createObjectStore('waypoints', { keyPath: 'id' }).put({ id: 'keep-me', name: 'Old waypoint', lat: 45, lon: -93 });
+      r.onsuccess = () => { window.held = r.result; res(); }; r.onerror = () => rej(r.error);
+    }));
+    await now.goto(base, { waitUntil: 'load' });
+    await now.waitForSelector('#dbwait', { timeout: 8000 });
+    await old.close();
+    await now.waitForSelector('#wq, #bDrop, #map', { timeout: 15000 });
+    if (await now.locator('#dbwait').count()) errors.push('[old tab] the waiting message stayed up');
+    if (!await now.evaluate(async () => (await IL.db.get('waypoints', 'keep-me'))?.name === 'Old waypoint')) errors.push('[old tab] a waypoint was lost in the upgrade');
+  } catch (e) { errors.push(`[old tab] ${e.message.split('\n')[0]}`); }
   await ctx.close();
 };

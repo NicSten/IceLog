@@ -76,6 +76,7 @@ const check = (ok, msg) => { if (!ok) errors.push(`[${step}] ${msg}`); };
   }
   await ctx.close();
   await require('./smoke-drops.js')({ browser, base, OUT, errors });
+  await require('./smoke-drops.js').oldTab({ browser, base, errors });
 
   await browser.close();
   server.close();

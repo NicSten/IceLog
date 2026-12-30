@@ -9,10 +9,10 @@
     {
       v: '0.20.0', date: '2026-12-30', title: 'Temperature by depth',
       items: [
-        ['🌡', 'Drops', 'New 🌡 Drop button on the map. Lower a thermometer down the hole, tap Type one in, and that hole goes on the map with its depth and water temperatures. No beacon needed.'],
+        ['🌡', 'Drops', 'New 🌡 Drop button on the map. Lower a thermometer down the hole, tap Type one in, then say where the hole was. It goes on the map with its depth and water temperatures. No beacon needed.'],
         ['🗺', 'Your own depth map', 'Six drops on a lake color in the bottom depth or the bottom temperature. Handy where the DNR has no depth lines, like Upper Red.'],
-        ['🐟', 'Where to try', 'Mark fish on three drops and it shows water like those holes in green. Before that it goes by temperature, which is only a guess, and it says so.'],
-        ['📡', 'Fathom beacon', 'For a home-built Bluetooth beacon that isn’t for sale: after your first drop, tap Connect and pick it from the list. From then on its drops load by themselves until you close IceLog. Chrome on Android only.'],
+        ['🐟', 'Where to try', 'Mark fish on three drops and it shows water like those holes in green. Before that it needs six drops with temperatures, and then it’s only a guess, and it says so.'],
+        ['📡', 'Fathom beacon', 'For a home-built Bluetooth beacon that isn’t for sale: after your first drop, tap Connect and pick it from the list. From then on its drops load by themselves until you close IceLog, and land where you were standing. Wrong spot? Tap the pin to move it. Chrome on Android only.'],
       ],
     },
     {

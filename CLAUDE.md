@@ -14,5 +14,7 @@ The app shows the new entry once as a popup on first open after the update, and 
 
 ## Other conventions
 - New JS files go in `index.html` (script order matters) and in `SHELL` in `sw.js` so they work offline.
+- The database only goes up. Once a release has raised `VERSION` in `js/db.js`, older code can't open it and looks empty, so never roll the site back past it: fix forward. (v0.20.0 raised it to 5.)
+- Ice hole drops: `node tools/drops-test.js` checks the arithmetic, `tools/smoke-drops.js` the screens with a pretend beacon. A drop is only confirmed to the beacon after it's in IndexedDB.
 - Changing `tools/fetch_dnr.py` on `main` triggers the DNR data workflow (incremental, usually minutes).
 - Map: anything that isn't needed for just looking around gets class `tool` so it hides in Look mode.
