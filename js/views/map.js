@@ -14,7 +14,8 @@
 
   // IDW interpolation of your drilled holes → color-banded depth image (1-ft bands = contour look).
   // With a depth band on, water inside the band is painted bright green and everything else fades back.
-  function depthImage(holes, band, bandFt = 1) {
+  IL.DEPTH_COLORS = DEPTH_COLORS;
+  function depthImage(holes, band, bandFt = 1, colors = DEPTH_COLORS) {
     const lats = holes.map((h) => h.lat), lons = holes.map((h) => h.lon);
     const b = { s: Math.min(...lats), n: Math.max(...lats), w: Math.min(...lons), e: Math.max(...lons) };
     const W = 160, H = Math.round(W * ((b.n - b.s) / ((b.e - b.w) * Math.cos(48 * Math.PI / 180)))) || 160;
@@ -28,9 +29,9 @@
       const i = (y * W + x) * 4;
       if (Math.sqrt(near) > maxR) { img.data[i + 3] = 0; continue; }       // don't extrapolate far from real data
       const raw = num / den, v = Math.floor(raw / bandFt) * bandFt;
-      const k = Math.min(DEPTH_COLORS.length - 1, Math.max(0, Math.round(((v - dmin) / (dmax - dmin || 1)) * (DEPTH_COLORS.length - 1))));
+      const k = Math.min(colors.length - 1, Math.max(0, Math.round(((v - dmin) / (dmax - dmin || 1)) * (colors.length - 1))));
       const inZone = band && raw >= band.min && raw <= band.max;
-      const rgb = inZone ? ZONE : hex(DEPTH_COLORS[k]);
+      const rgb = inZone ? ZONE : hex(colors[k]);
       img.data[i] = rgb[0]; img.data[i + 1] = rgb[1]; img.data[i + 2] = rgb[2]; img.data[i + 3] = !band ? 190 : inZone ? 215 : 70;
     }
     ctx.putImageData(img, 0, 0);
@@ -140,6 +141,7 @@
       : `<div class="tool" style="position:fixed;left:10px;bottom:calc(var(--navh) + 16px);z-index:500;display:flex;gap:8px">
         <button class="btn pri" data-f="holes" id="bHole">+ Hole depth</button>
         <button class="btn" data-f="waypoints" id="bWp">+ Waypoint</button>
+        <button class="btn" data-f="drops" id="bDrop" title="Ice hole drops">🌡 Drop</button>
         <button class="btn" data-f="measure" id="bMeasure" title="Measure">📏</button>
       </div>`}
       <div id="xhair" class="xhair" style="display:none">✛</div>
@@ -310,7 +312,7 @@
       L.control.layers(Object.fromEntries(Object.entries(bases)), overlays, { position: 'topright', collapsed: false }).addTo(map);
       const layerCtl = IL.$('.leaflet-control-layers', el); if (layerCtl) { layerCtl.style.marginTop = '130px'; layerCtl.style.display = 'none'; layerCtl.classList.add('tool'); }
       const scale = L.control.scale({ imperial: true, metric: false, position: 'bottomleft' }).addTo(map);
-      const bottomRow = ['holes', 'waypoints', 'measure'].some(IL.feat);
+      const bottomRow = ['holes', 'waypoints', 'measure', 'drops'].some(IL.feat);
       const placeScale = () => (scale.getContainer().style.marginBottom = replay ? '128px' : mode === 'tools' && bottomRow ? '62px' : '6px');   // clear the bottom button row
       placeScale();
       const fitPts = replay && track?.points.length ? track.points.map((p) => [p[0], p[1]]) : [...lakeHoles, ...waypoints.filter((w) => w.lakeId === lake.id)].map((p) => [p.lat, p.lon]);
@@ -368,6 +370,9 @@
           });
         draw();
       };
+
+      // ================= ice hole drops (js/dropbook.js) =================
+      if (!replay && IL.feat('drops')) await IL.dropBook.attach({ map, lake, sheet, openSheet, depthImage, dnrLayer, restoreBand: () => dnrLayer?.setBand(bandOn()), setFollow: (v) => { follow = v; } });
 
       // ================= navigate to a point =================
       const navLine = L.polyline([], { color: '#4fd18b', weight: 3, dashArray: '8 8', interactive: false });

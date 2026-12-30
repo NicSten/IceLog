@@ -74,6 +74,8 @@ const check = (ok, msg) => { if (!ok) errors.push(`[${step}] ${msg}`); };
     errors.push(`[${step}] ${e.message.split('\n')[0]}`);
     await shot('failed').catch(() => {});
   }
+  await ctx.close();
+  await require('./smoke-drops.js')({ browser, base, OUT, errors });
 
   await browser.close();
   server.close();

@@ -19,6 +19,7 @@
       offline: false,       // ⤓ save area offline
       holes: false,         // + Hole depth
       waypoints: true,      // + Waypoint (ice hazards stay behind `hazards`)
+      drops: true,          // 🌡 Drop: temperature by depth from a Fathom beacon or typed in, plus its map (js/dropbook.js)
       measure: false,       // 📏
       // ---- map layers ----
       contours: true, outline: true, chartOverlay: true,
