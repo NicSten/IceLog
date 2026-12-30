@@ -3,13 +3,14 @@
    RELEASE CHECKLIST: bump IL.VERSION here AND VERSION in sw.js ('icelog-v' + same number), and add an entry on top.
    build.py refuses to build if they don't match. */
 (function (IL) {
-  IL.VERSION = '0.20.1';
+  IL.VERSION = '0.20.2';
   IL.CREDIT_DNR = 'Depth data: MN DNR';   // shown in the map corner whenever DNR contours, outlines or charts are on (DNR data license asks for credit)
   IL.CHANGELOG = [
     {
-      v: '0.20.1', date: '2026-12-30', title: 'More map behind the drops',
+      v: '0.20.2', date: '2026-12-30', title: 'More map behind the drops',
       items: [
         ['🌡', 'Shorter drop list', 'The 🌡 Drop sheet shows your last three drops so you can see the map above it. Tap Show all for the rest.'],
+        ['🔄', 'Updates come through whole', 'If you opened IceLog just before an update, it could keep running the old version. Fixed.'],
       ],
     },
     {
