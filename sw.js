@@ -1,6 +1,6 @@
 /* IceLog service worker: cache-first app shell so it opens with zero signal.
    Bump VERSION on deploy — same number as IL.VERSION in js/whatsnew.js, plus a What's new entry (build.py checks). */
-const VERSION = 'icelog-v0.20.1';
+const VERSION = 'icelog-v0.20.2';
 const TILES = 'icelog-tiles'; // separate cache so app updates don't wipe your offline maps
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'css/app.css',
@@ -9,7 +9,8 @@ const SHELL = [
   'js/views/ontheice.js', 'js/views/ice.js', 'js/views/season.js', 'js/views/log.js', 'js/views/more.js', 'js/views/map.js', 'js/views/moon.js', 'js/views/lake.js', 'js/views/plan.js', 'js/views/explore.js', 'js/views/welcome.js', 'js/views/chart.js', 'js/views/trips.js',
 ];
 
-self.addEventListener('install', (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
+// 'reload' skips the browser's own cache: GitHub Pages lets it reuse files for 10 minutes, which could save old files under a new version
+self.addEventListener('install', (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(
   caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== TILES).map((k) => caches.delete(k)))).then(() => self.clients.claim())
 ));
