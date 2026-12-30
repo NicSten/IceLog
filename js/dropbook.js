@@ -17,7 +17,7 @@
     async fromBeacon(rec) {
       const safe = IL.db.mode === 'indexeddb';                           // otherwise it's gone when IceLog closes
       if (await IL.db.get('drops', rec.id)) return safe;                 // already have it: the "saved" message got lost last time
-      const { ageS, ...d } = rec, g = ageS != null ? placeAt(Date.now() - ageS * 1000) : null;
+      const { ageS, ...d } = rec, g = ageS != null && !(d.flags & D.FLAGS.cutShort) ? placeAt(Date.now() - ageS * 1000) : null;
       const lake = view?.lake || (await IL.db.all('lakes')).find((l) => l.primary) || (await IL.db.all('lakes'))[0];
       d.lakeId = lake?.id; d.at = ageS == null ? Date.now() : Date.now() - ageS * 1000;
       if (g) Object.assign(d, { lat: +g.lat.toFixed(6), lon: +g.lon.toFixed(6), acc: Math.round(g.acc || 0) });
