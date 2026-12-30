@@ -156,7 +156,7 @@
       const paint = () => show(`${head('Type a drop in', true)}
         <div class="grid2"><label class="sm muted">Bottom, ft${inp('id="dBot"', bottom)}</label><label class="sm muted">In ice water it read, °F${inp('id="dIce"', ice)}</label></div>
         <p class="sm muted" style="margin:6px 0 0">Type what it showed. IceLog takes the ice water difference off for you.</p>
-        <div class="grid2 sm muted" style="margin-top:10px"><span>Depth, ft</span><span>Temperature, °F</span></div>
+        <div class="grid2 sm muted" style="margin-top:10px"><span>Depth from the top of the water, ft</span><span>Temperature, °F</span></div>
         ${rows.map((r, i) => `<div class="grid2" style="margin-top:6px">${inp(`data-r="${i}" data-c="0" aria-label="Depth ${i + 1}"`, r[0])}${inp(`data-r="${i}" data-c="1" aria-label="Temperature ${i + 1}"`, r[1])}</div>`).join('')}
         <div class="grid2" style="margin-top:10px"><button class="btn" data-a="row">+ Row</button><button class="btn pri" data-a="save">Save</button></div>`, async (e) => {
           const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
